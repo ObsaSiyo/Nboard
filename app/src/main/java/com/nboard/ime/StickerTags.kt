@@ -58,6 +58,10 @@ internal object StickerTags {
         save(context, all)
     }
 
+    @Synchronized fun clear(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY).apply()
+    }
+
     @Synchronized fun forget(context: Context, sticker: File) {
         val all = load(context)
         if (sticker.name in all) save(context, all - sticker.name)

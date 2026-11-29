@@ -92,14 +92,7 @@ class TypingPreferencesActivity : AppCompatActivity() {
         }
         addButton("Add text replacement") { editReplacement(null) }
         addButton("Personal dictionary") { startActivity(android.content.Intent(this, PersonalDictionaryActivity::class.java)) }
-        addButton("Reset learned dictionary") {
-            AlertDialog.Builder(this).setTitle("Reset learned dictionary?")
-                .setMessage("This permanently removes learned words, predictions, and rejected corrections. Text replacements are kept.")
-                .setPositiveButton("Reset") { _, _ ->
-                    val saved = preferences.resetLearnedDictionary()
-                    Toast.makeText(this, if (saved) "Learned dictionary reset" else "Unable to reset learned dictionary", Toast.LENGTH_LONG).show()
-                }.setNegativeButton("Cancel", null).show()
-        }
+        addButton("Reset options") { chooseResets() }
         rows.addView(NboardUi.label(this,
             "Use Handwrite → Download model, or Voice model in the keyboard toolbar, to request language downloads. Handwriting and image recognition run locally using ML Kit, which collects SDK diagnostic and usage metadata; it does not upload the ink or image content."))
     }
@@ -199,5 +192,26 @@ class TypingPreferencesActivity : AppCompatActivity() {
             }
         }
         dialog.show()
+    }
+
+    private fun chooseResets() {
+        val options = ResetOption.entries
+        val chosen = BooleanArray(options.size)
+        AlertDialog.Builder(this).setTitle("Reset")
+            .setMultiChoiceItems(options.map { "${it.label}\n${it.detail}" }.toTypedArray(), chosen) { _, which, checked ->
+                chosen[which] = checked
+            }
+            .setPositiveButton("Reset") { _, _ ->
+                val selected = options.filterIndexed { index, _ -> chosen[index] }.toSet()
+                if (selected.isEmpty()) return@setPositiveButton
+                AlertDialog.Builder(this).setTitle("Reset ${selected.size} item(s)?")
+                    .setMessage(selected.joinToString("\n") { "• ${it.label}" } + "\n\nThis cannot be undone.")
+                    .setPositiveButton("Reset") { _, _ ->
+                        val saved = preferences.reset(selected)
+                        features = preferences.load()
+                        refresh()
+                        Toast.makeText(this, if (saved) "Reset complete" else "Unable to reset", Toast.LENGTH_LONG).show()
+                    }.setNegativeButton("Cancel", null).show()
+            }.setNegativeButton("Cancel", null).show()
     }
 }

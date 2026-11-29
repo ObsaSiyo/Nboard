@@ -78,7 +78,7 @@ internal object KeyboardFeatureComposition {
             override fun save(features: TypingFeatures) = KeyboardModeSettings.saveTypingFeatures(storage, features)
             override fun voiceEnabled() = KeyboardModeSettings.loadVoiceInputEnabled(storage)
             override fun setVoiceEnabled(enabled: Boolean) = KeyboardModeSettings.saveVoiceInputEnabled(storage, enabled)
-            override fun resetLearnedDictionary() = KeyboardModeSettings.resetLearnedDictionary(storage)
+            override fun reset(options: Set<ResetOption>) = KeyboardModeSettings.reset(storage, options)
         }
     }
 

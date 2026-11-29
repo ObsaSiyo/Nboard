@@ -308,15 +308,35 @@ object KeyboardModeSettings {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getLong(KEY_LEARNING_RESET_GENERATION, 0L)
 
-    fun resetLearnedDictionary(context: Context): Boolean {
+    private val typingSettingKeys = listOf(
+        KEY_DOUBLE_SPACE_PERIOD, KEY_SMART_PUNCTUATION, KEY_KEYBOARD_SOUNDS, KEY_ONE_HAND_MODE,
+        KEY_PHRASE_SUGGESTIONS, KEY_HAPTIC_MODE, KEY_WORD_PREDICTION_ENABLED, KEY_SWIPE_TYPING_ENABLED,
+        KEY_SWIPE_TRAIL_ENABLED, KEY_NUMBER_ROW_ENABLED, KEY_AUTO_SPACE_AFTER_PUNCTUATION_ENABLED,
+        KEY_AUTO_CAPITALIZE_AFTER_PUNCTUATION_ENABLED, KEY_RETURN_TO_LETTERS_AFTER_NUMBER_SPACE_ENABLED
+    )
+
+    /** Preference keys each option clears; replacements are separate so the learned reset keeps them. */
+    internal fun keysToReset(option: ResetOption): List<String> = when (option) {
+        ResetOption.LEARNED -> listOf(
+            KEY_AUTOCORRECT_REJECTED_JSON, KEY_LEARNED_WORD_COUNTS_JSON,
+            KEY_LEARNED_BIGRAM_COUNTS_JSON, KEY_LEARNED_TRIGRAM_COUNTS_JSON
+        )
+        ResetOption.REPLACEMENTS -> listOf(KEY_TEXT_REPLACEMENTS)
+        ResetOption.EMOJI -> listOf(KEY_EMOJI_COUNTS_JSON, KEY_EMOJI_RECENTS_JSON)
+        ResetOption.TYPING_SETTINGS -> typingSettingKeys
+        ResetOption.STICKER_TAGS -> emptyList()
+    }
+
+    internal fun reset(context: Context, options: Set<ResetOption>): Boolean {
+        if (options.isEmpty()) return true
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.edit()
-            .remove(KEY_AUTOCORRECT_REJECTED_JSON)
-            .remove(KEY_LEARNED_WORD_COUNTS_JSON)
-            .remove(KEY_LEARNED_BIGRAM_COUNTS_JSON)
-            .remove(KEY_LEARNED_TRIGRAM_COUNTS_JSON)
-            .putLong(KEY_LEARNING_RESET_GENERATION, prefs.getLong(KEY_LEARNING_RESET_GENERATION, 0L) + 1)
-            .commit()
+        val editor = prefs.edit()
+        options.flatMap(::keysToReset).forEach(editor::remove)
+        if (options.any { it == ResetOption.LEARNED || it == ResetOption.REPLACEMENTS }) {
+            editor.putLong(KEY_LEARNING_RESET_GENERATION, prefs.getLong(KEY_LEARNING_RESET_GENERATION, 0L) + 1)
+        }
+        if (ResetOption.STICKER_TAGS in options) StickerTags.clear(context)
+        return editor.commit()
     }
 
     fun load(context: Context): Pair<BottomKeyMode, BottomKeyMode> {
