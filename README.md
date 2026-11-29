@@ -1,15 +1,15 @@
 # Nboard
 
-![Version](https://img.shields.io/badge/version-1.5.1-yellow)
+![Version](https://img.shields.io/badge/version-1.5.1-C52228)
 ![Android](https://img.shields.io/badge/android-8.0%2B%20(API%2026)-grey)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-lightgrey)
 
 <p align="center">
-  <img src="docs/media/logo.png" alt="Nboard logo" width="96" height="96" />
+  <img src="app/src/main/res/drawable/ic_nboard_red.png" alt="Nboard red logo" width="96" height="96" />
 </p>
 
 <p align="center">
-  Minimal Android keyboard with AI tools, clipboard power features, emoji search, and fast typing UX.
+  Nothing-inspired Android keyboard. Monochrome keys, restrained accents, local typing intelligence, and optional tools.
 </p>
 
 <p align="center">
@@ -26,27 +26,17 @@
 
 ## About
 
-Built for Nothing Phone users who wanted a keyboard matching their device's minimal aesthetic — works great on any Android phone.
+Nboard pairs a minimal keyboard with a separate, editable design system. It is inspired by Nothing's visual language, not an official Nothing OS keyboard; it works on Android 8.0 and later.
 
-## Project Status
+## Project status
 
-Nboard is **feature-complete** and returns to maintenance mode after the v1.5.0 community celebration release.
+This fork includes the keyboard, functional Kotlin feature modules, and the [OpenPencil design system](design-system/README.md). Some integrations need a compatible host editor, installed on-device models, or provider credentials. Nothing-device-specific behaviour has not been verified on physical Nothing hardware.
 
-I built this keyboard to solve my own problem: wanting a Nothing-inspired keyboard with AI tools. It works great, and I use it daily.
+## Design previews
 
-I'll fix critical bugs, but I'm not committing to major new features. The project does what it's meant to do.
+![Static Light and Dark keyboard and tool patterns](design-system/patterns.png)
 
-If you want additional features, fork it! It's open source (AGPL-3.0) for exactly this reason.
-
-## Screenshots
-
-| Keyboard | AI tools |
-|---|---|
-| ![Keyboard](docs/promo/keyboard.png) | ![AI tools](docs/promo/ai-tools.png) |
-
-| Clipboard | Emoji |
-|---|---|
-| ![Clipboard](docs/promo/clipboard.png) | ![Emoji keyboard](docs/promo/emoji-keyboard.png) |
+[Explore components, tokens, and editable variants](design-system/README.md). These previews are **design specimens**, not screenshots of the Android app.
 
 ## Features
 
@@ -69,7 +59,7 @@ If you want additional features, fork it! It's open source (AGPL-3.0) for exactl
 - Inline credential suggestions from your selected password manager on Android 11+, without storing passwords in Nboard
 - AI tools through Gemini, Anthropic, or preset/custom OpenAI-compatible providers (Summarize, Fix Grammar, Expand, free prompt with selected-text context support, language preserved by default)
 - Contextual action icon based on input field type
-- Theme options: `System`, `Light`, `Dark`, `AMOLED Black`
+- Theme options: `System`, `Wallpaper colours` (Android 12+), `Light`, `Dark`, `AMOLED Black`; older Android versions use the System palette for Wallpaper colours.
 - Font options: `Geist` (default), `Inter`, `Roboto`; Geist and the display-only DotGothic16 use the SIL Open Font License 1.1 (license notices and source links in `app/src/main/assets/font_licenses/`).
 - Configurable side mode keys (AI / Clipboard / Emoji / Language / Apostrophe) on classic layouts
 - Language and apostrophe actions for configurable side keys
@@ -110,8 +100,11 @@ These are Android equivalents, not full iPhone parity: Apple models, Memoji/Genm
 
 ## Design system
 
-[OpenPencil library, tokens, components, and previews](design-system/README.md) includes editable Light, Dark, and AMOLED themes. The Nothing-inspired presentation uses monochrome surfaces, restrained red accents, Geist text, and display-only dot lettering. Android Views and Compose panels share the same action, typography, spacing, and focus conventions.
+The [editable OpenPencil library](design-system/README.md) contains Light, Dark, and AMOLED palettes, 41 component families, and keyboard and feature-module variants. `design-system/map.css` resolves **Tokens → Aliases → Map** roles; Android Views and Compose use matching colour, type, spacing, and action roles. Wallpaper colours resolve at runtime from Android 12+ system neutrals and accents, so they are not represented by a fixed OpenPencil swatch.
 
+Geist is the default interface font; DotGothic16 is for short brand headings only. Keys use 10dp corners, controls 12dp, and action targets are at least 48dp. Reduced-motion settings settle keyboard animations immediately; system keyboard haptics remain the default. These are Nboard design choices, not Nothing OS certification.
+
+Validate the saved design library and fixed-palette contrast ratios with `node design-system/validate.mjs`. See [font licences and provenance](app/src/main/assets/font_licenses/sources.txt).
 
 ## Layout Pack Import (XML)
 
@@ -293,9 +286,9 @@ Nboard preserves provider ordering, supports a scrollable suggestion strip, and 
 - Nboard adds no analytics of its own. The ML Kit SDK used for handwriting/OCR collects diagnostic and usage metadata, including device/app information, identifiers, input/output sizes, and configured handwriting languages; see [Google's data disclosure](https://developers.google.com/ml-kit/android-data-disclosure). Recognition of images and ink runs on-device.
 - Nboard is open source, so behavior is fully auditable.
 
-## Future updates (Not planned yet)
+## Roadmap
 
-- GIF search
+Feature availability and priorities are tracked in [GitHub Issues](https://github.com/ObsaSiyo/Nboard/issues); GIF search is already included.
 
 ## Contributing & Feedback
 
