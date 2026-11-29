@@ -55,8 +55,8 @@ internal class KeyboardToolsView(
     init {
         row.removeAllViews()
         toolsButton = addIcon("Tools", R.drawable.ic_tools_grid, KeyboardTool.TOOLS)
-        editButton = addIcon("Edit", R.drawable.ic_edit_tool, KeyboardTool.EDIT)
-        translateButton = addIcon("Translate", R.drawable.ic_globe_lucide, KeyboardTool.TRANSLATE)
+        editButton = addIcon("Edit", R.drawable.ic_text_cursor_lucide, KeyboardTool.EDIT)
+        translateButton = addIcon("Translate", R.drawable.ic_languages_lucide, KeyboardTool.TRANSLATE)
         dictateButton = addIcon("Dictate", R.drawable.ic_mic_lucide, KeyboardTool.DICTATE)
         pendingButton = button("Insert scanned text") { actions.tool(KeyboardTool.CONFIRM_MEDIA) }.also {
             it.visibility = View.GONE

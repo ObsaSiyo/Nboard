@@ -29,42 +29,44 @@ import androidx.compose.ui.unit.dp
 private data class ToolTile(val label: String, val icon: Int, val tool: KeyboardTool)
 
 private val toolRows = listOf(
-    ToolTile("Edit", R.drawable.ic_edit_tool, KeyboardTool.EDIT),
+    ToolTile("Edit", R.drawable.ic_text_cursor_lucide, KeyboardTool.EDIT),
     ToolTile("Handwrite", R.drawable.ic_edit_tool, KeyboardTool.HANDWRITE),
     ToolTile("Scan", R.drawable.ic_scan_tool, KeyboardTool.SCAN),
-    ToolTile("Stickers", R.drawable.ic_smile_lucide, KeyboardTool.STICKERS),
-    ToolTile("Create sticker", R.drawable.ic_ai_custom, KeyboardTool.CREATE_STICKER),
+    ToolTile("Stickers", R.drawable.ic_sticker_lucide, KeyboardTool.STICKERS),
+    ToolTile("Create sticker", R.drawable.ic_wand_lucide, KeyboardTool.CREATE_STICKER),
     ToolTile("GIFs", R.drawable.ic_gif_tool, KeyboardTool.GIFS),
-    ToolTile("Translate", R.drawable.ic_globe_lucide, KeyboardTool.TRANSLATE),
+    ToolTile("Translate", R.drawable.ic_languages_lucide, KeyboardTool.TRANSLATE),
     ToolTile("Languages", R.drawable.ic_globe_lucide, KeyboardTool.LANGUAGE),
     ToolTile("Codes", R.drawable.ic_hash_lucide, KeyboardTool.CODES),
     ToolTile("Size & position", R.drawable.ic_resize_tool, KeyboardTool.GEOMETRY),
-    ToolTile("Layout", R.drawable.ic_tools_grid, KeyboardTool.LAYOUT),
+    ToolTile("Layout", R.drawable.ic_panel_bottom_lucide, KeyboardTool.LAYOUT),
     ToolTile("Sync dictionary", R.drawable.ic_sync_tool, KeyboardTool.SYNC),
     ToolTile("Dictate", R.drawable.ic_mic_lucide, KeyboardTool.DICTATE),
     ToolTile("Voice model", R.drawable.ic_arrow_down_lucide, KeyboardTool.VOICE_MODEL),
     ToolTile("Settings", R.drawable.ic_wrench_lucide, KeyboardTool.SETTINGS)
-).chunked(3)
-
+).chunked(4)
 /** Stateless presentation: all navigation and editor effects belong to the caller. */
 @Composable
 internal fun ToolMenuScreen(onTool: (KeyboardTool) -> Unit, onClose: () -> Unit) {
     FeatureSurface("Tools", onClose) {
         for (row in toolRows) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (tile in row) {
                     Surface(onClick = { onTool(tile.tool) }, shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        color = androidx.compose.ui.graphics.Color.Transparent,
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 72.dp)) {
-                        Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 64.dp)) {
+                        Column(Modifier.padding(horizontal = 2.dp, vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
-                            Icon(painterResource(tile.icon), contentDescription = null, modifier = Modifier.size(24.dp))
-                            Text(tile.label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
+                            Icon(painterResource(tile.icon), contentDescription = null, modifier = Modifier.size(22.dp))
+                            Text(tile.label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
+                                maxLines = 2)
                         }
                     }
                 }
+                // Keep the last row's cells the same width as full rows.
+                repeat(4 - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
             }
         }
     }
