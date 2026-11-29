@@ -338,6 +338,7 @@ class NboardImeService : InputMethodService() {
         recentClipboardExpiryJob?.cancel()
         clipboardManager?.removePrimaryClipChangedListener(clipboardListener)
         serviceScope.cancel()
+        if (::autoCorrectEngine.isInitialized) autoCorrectEngine.close()
         super.onDestroy()
     }
 

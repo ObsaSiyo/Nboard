@@ -15,7 +15,7 @@ class AutoCorrect(
     private var mode: AutoCorrectMode = AutoCorrectMode.BILINGUAL,
     private val frenchAssetPath: String = "dictionaries/french_50k.txt",
     private val englishAssetPath: String = "dictionaries/english_50k.txt",
-    private val maxEditDistance: Int = 1,
+    private val maxEditDistance: Int = 2,
     private val cacheCapacity: Int = 1200,
     private val misspellingsAssetPath: String = "dictionaries/common_misspellings.txt",
     private val frenchMisspellingsAssetPath: String = "dictionaries/common_misspellings_fr.txt"
@@ -78,6 +78,7 @@ class AutoCorrect(
     private var englishDictionary: FrequencyDictionary = FrequencyDictionary.EMPTY
     private var misspellings: Map<String, String> = emptyMap()
     private var frenchMisspellings: Map<String, String> = emptyMap()
+    private var vectorCandidates: VectorCandidates? = context?.let(::VectorWordIndex)
 
     private val correctionCache = object : LinkedHashMap<String, String?>(cacheCapacity, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String?>): Boolean {
@@ -89,10 +90,11 @@ class AutoCorrect(
         frenchFrequencies: Map<String, Int>,
         englishFrequencies: Map<String, Int>,
         mode: AutoCorrectMode = AutoCorrectMode.BILINGUAL,
-        maxEditDistance: Int = 1,
+        maxEditDistance: Int = 2,
         cacheCapacity: Int = 1200,
         misspellings: Map<String, String> = emptyMap(),
-        frenchMisspellings: Map<String, String> = emptyMap()
+        frenchMisspellings: Map<String, String> = emptyMap(),
+        vectorCandidates: VectorCandidates? = null
     ) : this(
         context = null,
         mode = mode,
@@ -108,6 +110,7 @@ class AutoCorrect(
             englishDictionary = FrequencyDictionary(normalizeFrequencyMap(englishFrequencies))
             this.misspellings = misspellings
             this.frenchMisspellings = frenchMisspellings
+            this.vectorCandidates = vectorCandidates
             correctionCache.clear()
             loaded = true
         }
@@ -115,6 +118,11 @@ class AutoCorrect(
 
     fun preload() {
         ensureLoaded()
+        (vectorCandidates as? VectorWordIndex)?.preload()
+    }
+
+    fun close() {
+        (vectorCandidates as? VectorWordIndex)?.close()
     }
 
     fun setMode(newMode: AutoCorrectMode) {
@@ -160,18 +168,17 @@ class AutoCorrect(
         val suggestion = preCorrect(normalizedWord, activeMode, hint)
             ?: touchSuggestion(normalizedWord, activeMode, hint, touch)
             ?: when (activeMode) {
-            AutoCorrectMode.FRENCH_ONLY ->
-                findBestSuggestion(normalizedWord, frenchDictionary, FRENCH_ALPHABET)
-
-            AutoCorrectMode.ENGLISH_ONLY ->
-                findBestSuggestion(normalizedWord, englishDictionary, ENGLISH_ALPHABET)
-
-            AutoCorrectMode.BILINGUAL ->
-                correctBilingual(normalizedWord, hint)
-        }
+                AutoCorrectMode.FRENCH_ONLY ->
+                    findBestSuggestion(normalizedWord, frenchDictionary, FRENCH_ALPHABET)
+                AutoCorrectMode.ENGLISH_ONLY ->
+                    findBestSuggestion(normalizedWord, englishDictionary, ENGLISH_ALPHABET)
+                AutoCorrectMode.BILINGUAL ->
+                    correctBilingual(normalizedWord, hint)
+            }
+            ?: findVectorSuggestion(normalizedWord, activeMode, hint)
 
         val result = suggestion?.takeIf { it != normalizedWord }
-        if (touch == null) synchronized(lock) {
+        if (touch == null && (result != null || (vectorCandidates as? VectorWordIndex)?.isInitialized != false)) synchronized(lock) {
             correctionCache[cacheKey] = result
         }
         return result
@@ -294,16 +301,66 @@ class AutoCorrect(
             }
         }
 
-        if (best != null) {
-            return best
-        }
+        return best
+    }
 
-        // Distance-2 is intentionally disabled for real-time keyboard performance.
-        if (maxEditDistance <= 1) {
-            return null
+    private fun findVectorSuggestion(word: String, activeMode: AutoCorrectMode, hint: BilingualLanguageHint): String? {
+        val source = vectorCandidates ?: return null
+        if (maxEditDistance < 2 || word.length < 6 ||
+            frenchDictionary.contains(word) || englishDictionary.contains(word)) return null
+        val languages = when (activeMode) {
+            AutoCorrectMode.FRENCH_ONLY -> FRENCH_VECTOR_LANGUAGES
+            AutoCorrectMode.ENGLISH_ONLY -> ENGLISH_VECTOR_LANGUAGES
+            AutoCorrectMode.BILINGUAL -> when (hint) {
+                BilingualLanguageHint.FRENCH -> FRENCH_FIRST_VECTOR_LANGUAGES
+                BilingualLanguageHint.ENGLISH -> ENGLISH_FIRST_VECTOR_LANGUAGES
+                BilingualLanguageHint.UNKNOWN -> FRENCH_FIRST_VECTOR_LANGUAGES
+            }
         }
+        var best: RankedCandidate? = null
+        var bestDistance = Int.MAX_VALUE
+        val distanceRows = Array(3) { IntArray(MAX_WORD_LENGTH + 1) }
+        for (language in languages) {
+            val dictionary = if (language == "fr") frenchDictionary else englishDictionary
+            for (match in source.search(word, language)) {
+                val candidate = match.word
+                val frequency = dictionary.frequency(candidate)
+                if (frequency < 500 || kotlin.math.abs(candidate.length - word.length) > 2 ||
+                    editDistanceAtMostTwo(word, candidate, distanceRows) > 2) continue
+                val ranked = RankedCandidate(candidate, frequency, 2)
+                if (match.distance < bestDistance ||
+                    (match.distance == bestDistance && isBetterCandidate(ranked, best))) {
+                    best = ranked
+                    bestDistance = match.distance
+                }
+            }
+            if (best != null && hint != BilingualLanguageHint.UNKNOWN) break
+        }
+        return best?.word
+    }
 
-        return null
+    private fun editDistanceAtMostTwo(source: String, target: String, rows: Array<IntArray>): Int {
+        if (kotlin.math.abs(source.length - target.length) > 2) return 3
+        var previousPrevious = rows[0]
+        var previous = rows[1]
+        var current = rows[2]
+        for (j in 0..target.length) previous[j] = j
+        for (i in 1..source.length) {
+            current[0] = i
+            for (j in 1..target.length) {
+                val cost = if (source[i - 1] == target[j - 1]) 0 else 1
+                var distance = minOf(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
+                if (i > 1 && j > 1 && source[i - 1] == target[j - 2] && source[i - 2] == target[j - 1]) {
+                    distance = minOf(distance, previousPrevious[j - 2] + 1)
+                }
+                current[j] = distance
+            }
+            val swap = previousPrevious
+            previousPrevious = previous
+            previous = current
+            current = swap
+        }
+        return previous[target.length]
     }
 
     private fun isBetterCandidate(incoming: RankedCandidate, current: RankedCandidate?): Boolean {
@@ -501,6 +558,10 @@ class AutoCorrect(
 
         private val ENGLISH_ALPHABET = "abcdefghijklmnopqrstuvwxyz'".toCharArray()
         private val FRENCH_ALPHABET = "abcdefghijklmnopqrstuvwxyzàâäæçéèêëîïôöùûüÿœ'".toCharArray()
+        private val FRENCH_VECTOR_LANGUAGES = arrayOf("fr")
+        private val ENGLISH_VECTOR_LANGUAGES = arrayOf("en")
+        private val FRENCH_FIRST_VECTOR_LANGUAGES = arrayOf("fr", "en")
+        private val ENGLISH_FIRST_VECTOR_LANGUAGES = arrayOf("en", "fr")
 
         private val FRENCH_INDICATORS = setOf(
             "je", "tu", "il", "elle", "nous", "vous", "le", "la", "les", "un", "une", "des",
