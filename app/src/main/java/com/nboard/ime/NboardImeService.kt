@@ -497,8 +497,14 @@ class NboardImeService : InputMethodService() {
         toolsController?.computeInsets(outInsets)
     }
 
-    override fun onEvaluateFullscreenMode(): Boolean =
-        toolsController?.isFloating != true && super.onEvaluateFullscreenMode()
+    override fun onEvaluateFullscreenMode(): Boolean {
+        val configuration = resources.configuration
+        return toolsController?.isFloating != true && fullscreenKeyboard(
+            configuration.orientation == Configuration.ORIENTATION_LANDSCAPE,
+            configuration.screenHeightDp,
+            super.onEvaluateFullscreenMode()
+        )
+    }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -507,6 +513,7 @@ class NboardImeService : InputMethodService() {
             appThemeMode = KeyboardModeSettings.loadThemeMode(this)
             keyboardUiContext = createKeyboardUiContext()
             applyTypographyAndIcons()
+            applyBottomRowKeyHeight()
             renderKeyRows()
             renderEmojiGrid()
             refreshUi()
