@@ -92,7 +92,9 @@ internal class InlineAutofillController(private val service: NboardImeService) {
         if (!acceptingResponses || !service.isUserStorageUnlocked()) return false
         val generation = responseGeneration
         val editorSession = service.editorSessionId
-        response.inlineSuggestions.take(MAX_SUGGESTIONS).forEach { suggestion ->
+        val (pinned, regular) = response.inlineSuggestions.partition { it.info.isPinned }
+        // Pinned suggestions (e.g. the password manager entry) stay first and never crowd out matches.
+        (pinned + regular.take(MAX_SUGGESTIONS)).forEach { suggestion ->
             // Slots preserve provider order even when inflation callbacks arrive out of order.
             val slot = FrameLayout(service).apply {
                 isVisible = false
