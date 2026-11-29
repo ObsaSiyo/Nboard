@@ -222,22 +222,18 @@ class BigramPredictor(
             }
 
             BigramLanguageHint.UNKNOWN -> {
-                if (previousWord.isNotBlank()) {
-                    val combinedBigram = mergeByFrequency(
-                        frenchModel.topBigramMatches(previousWord, prefix, MAX_LANGUAGE_CANDIDATES),
-                        englishModel.topBigramMatches(previousWord, prefix, MAX_LANGUAGE_CANDIDATES),
-                        MAX_PREDICTIONS
-                    )
-                    if (combinedBigram.isNotEmpty()) {
-                        return combinedBigram
-                    }
-                }
-
-                mergeByFrequency(
+                val combinedBigram = if (previousWord.isBlank()) emptyList() else mergeByFrequency(
+                    frenchModel.topBigramMatches(previousWord, prefix, MAX_LANGUAGE_CANDIDATES),
+                    englishModel.topBigramMatches(previousWord, prefix, MAX_LANGUAGE_CANDIDATES),
+                    MAX_PREDICTIONS
+                )
+                if (combinedBigram.size == MAX_PREDICTIONS) return combinedBigram
+                val unigrams = mergeByFrequency(
                     frenchModel.topUnigramMatches(prefix, MAX_LANGUAGE_CANDIDATES),
                     englishModel.topUnigramMatches(prefix, MAX_LANGUAGE_CANDIDATES),
                     MAX_PREDICTIONS
                 )
+                mergePredictionLists(combinedBigram, unigrams, MAX_PREDICTIONS)
             }
         }
     }
@@ -257,19 +253,20 @@ class BigramPredictor(
             model.topBigramMatches(previousWord, prefix, MAX_LANGUAGE_CANDIDATES)
         }
 
-        val entries = if (bigramMatches.isNotEmpty()) {
-            bigramMatches
-        } else {
-            model.topUnigramMatches(prefix, MAX_LANGUAGE_CANDIDATES)
-        }
-
-        return entries
-            .map { it.word }
-            .filter { candidate ->
-                prefix.isBlank() || (candidate != prefix && candidate.startsWith(prefix))
+        val predictions = ArrayList<String>(MAX_PREDICTIONS)
+        for (entry in bigramMatches) {
+            if (predictions.size == MAX_PREDICTIONS) break
+            if (entry.word != prefix && entry.word.startsWith(prefix) && entry.word !in predictions) {
+                predictions.add(entry.word)
             }
-            .distinct()
-            .take(MAX_PREDICTIONS)
+        }
+        if (predictions.size < MAX_PREDICTIONS) {
+            for (entry in model.topUnigramMatches(prefix, MAX_LANGUAGE_CANDIDATES)) {
+                if (predictions.size == MAX_PREDICTIONS) break
+                if (entry.word != prefix && entry.word !in predictions) predictions.add(entry.word)
+            }
+        }
+        return predictions
     }
 
     private fun mergeByFrequency(

@@ -154,4 +154,29 @@ class BigramPredictorTest {
 
         assertEquals(listOf("alors", "aller", "alpha"), predictor.predictWords("a", "unknown"))
     }
+
+    @Test
+    fun partialBigramResultsAreCompletedByUnigrams() {
+        val predictor = BigramPredictor(
+            frenchUnigrams = emptyMap(),
+            englishUnigrams = mapOf("want" to 100L, "we" to 90L, "will" to 80L),
+            frenchBigrams = emptyMap(),
+            englishBigrams = mapOf("i" to mapOf("want" to 10L)),
+            mode = BigramPredictor.PredictionMode.ENGLISH_ONLY
+        )
+        assertEquals(listOf("want", "we", "will"), predictor.predictWords("w", "i"))
+    }
+
+    @Test
+    fun unknownLanguagePartialBigramsFillRemainingSlots() {
+        val predictor = BigramPredictor(
+            frenchUnigrams = mapOf("vais" to 100L),
+            englishUnigrams = mapOf("want" to 90L, "will" to 80L),
+            frenchBigrams = mapOf("hello" to mapOf("vais" to 10L)),
+            englishBigrams = mapOf("hello" to mapOf("want" to 20L)),
+            mode = BigramPredictor.PredictionMode.BILINGUAL
+        )
+        assertEquals(listOf("want", "vais", "will"), predictor.predictWords("", "hello"))
+    }
+
 }
