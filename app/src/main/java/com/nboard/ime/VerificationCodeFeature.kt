@@ -15,6 +15,10 @@ internal fun extractVerificationCodes(source: String): List<String> {
     }.distinct().take(8).toList()
 }
 
+/** A copied message with exactly one labelled code offers just that code; bare codes paste as-is. */
+internal fun clipboardVerificationCode(text: String): String? =
+    extractVerificationCodes(text).singleOrNull()?.takeIf { it != text.trim() }
+
 internal data class VerificationCodeState(
     val editor: FeatureEditorSnapshot?,
     val source: String = "",

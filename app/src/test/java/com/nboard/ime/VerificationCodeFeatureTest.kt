@@ -20,6 +20,13 @@ class VerificationCodeFeatureTest {
         assertTrue(extractVerificationCodes("Security code: 1234567890").isEmpty())
     }
 
+    @Test fun clipboardChipOffersOnlyASingleLabelledCodeFromAMessage() {
+        assertEquals("482913", clipboardVerificationCode("Your verification code is 482913. Do not share it."))
+        assertNull(clipboardVerificationCode("482913"))
+        assertNull(clipboardVerificationCode("Meet at 2026-07-12 in room 4821"))
+        assertNull(clipboardVerificationCode("Code: 111111 or code: 222222"))
+    }
+
     @Test fun ignoresLateClipboardAfterUserEditsSource() {
         val pending = reduceVerificationCode(VerificationCodeState(editor), VerificationCodeAction.Paste).state
         val edited = reduceVerificationCode(pending, VerificationCodeAction.Edit("Code: 654321")).state

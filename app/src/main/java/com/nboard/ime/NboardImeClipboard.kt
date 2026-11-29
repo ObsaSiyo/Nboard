@@ -40,8 +40,11 @@ private fun recentClipboardPresentation(
     previous: RecentClipboardPresentation?
 ): RecentClipboardPresentation {
     val isImage = text.isBlank()
+    val code = if (isImage) null else clipboardVerificationCode(text)
     val display = if (isImage) {
         "Image copied"
+    } else if (code != null) {
+        "Insert code $code"
     } else {
         val visible = text.take(RECENT_CLIPBOARD_PREVIEW_CHAR_LIMIT).replace('\n', ' ')
         if (text.length > RECENT_CLIPBOARD_PREVIEW_CHAR_LIMIT) {

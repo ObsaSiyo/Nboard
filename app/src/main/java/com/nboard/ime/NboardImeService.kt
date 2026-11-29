@@ -353,6 +353,7 @@ class NboardImeService : InputMethodService() {
             keyboardUiContext = createKeyboardUiContext()
             val root = LayoutInflater.from(keyboardUiContext).inflate(R.layout.keyboard_view, null)
             bindViews(root)
+            bindKeyboardBottomInset(this, root)
             usingBasicInputView = false
             inlineAutofill?.bind(root)
             if (toolsController == null) toolsController = KeyboardFeatureComposition.tools(this)
@@ -416,6 +417,9 @@ class NboardImeService : InputMethodService() {
         reloadBottomModesFromSettings()
         keyboardUiContext = createKeyboardUiContext()
         applyKeyboardPlacement()
+        if (::keyboardRoot.isInitialized && !usingBasicInputView) {
+            styleKeyboardNavigationBar(this, keyboardUiContext, keyboardRoot)
+        }
         if (!voiceInputEnabled) {
             stopVoiceInput(forceCancel = true)
         } else {
@@ -938,7 +942,7 @@ class NboardImeService : InputMethodService() {
             val imageUri = latestClipboardImageUri
             val pasted = when {
                 text.isNotBlank() -> {
-                    currentInputConnection?.commitText(text, 1)
+                    currentInputConnection?.commitText(clipboardVerificationCode(text) ?: text, 1)
                     true
                 }
                 imageUri != null -> commitRecentClipboardImage(imageUri, latestClipboardImageMimeType)

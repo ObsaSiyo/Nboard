@@ -141,6 +141,6 @@ internal class InlineAutofillController(private val service: NboardImeService) {
     }
 
     private companion object {
-        const val MAX_SUGGESTIONS = 6
+        const val MAX_SUGGESTIONS = 10
     }
 }
