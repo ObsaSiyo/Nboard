@@ -1078,6 +1078,10 @@ class NboardImeService : InputMethodService() {
         }
 
         configureSpacebarTouch()
+        (keyRowsContainer as TwoFingerSwipeLayout).apply {
+            excluded = spaceButton
+            onSwipe = ::performTwoFingerSwipe
+        }
 
         configureKeyTouch(
             view = clipboardButton,

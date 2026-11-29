@@ -433,3 +433,19 @@ internal fun NboardImeService.appendEmojiSearchText(text: String) {
     editable.append(text)
     emojiSearchInput.setSelection(editable.length)
 }
+
+/** Two-finger swipe left undoes, right redoes; a just-made autocorrection is undone first. */
+internal fun NboardImeService.performTwoFingerSwipe(swipe: TwoFingerSwipe) {
+    val connection = currentInputConnection ?: return
+    if (!allowsEditorCorrection() || isAiPromptInputActive() || isEmojiSearchInputActive()) return
+    val handled = if (swipe == TwoFingerSwipe.LEFT) {
+        tryUndoTextReplacement(connection) ||
+            connection.performContextMenuAction(android.R.id.undo)
+    } else {
+        connection.performContextMenuAction(android.R.id.redo)
+    }
+    if (handled) {
+        pendingAutoCorrection = null
+        refreshAutoShiftFromContextAndRerender()
+    }
+}
