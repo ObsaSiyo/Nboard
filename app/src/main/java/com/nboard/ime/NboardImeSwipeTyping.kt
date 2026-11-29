@@ -393,6 +393,15 @@ private fun NboardImeService.resolveSwipeWordByGeometry(
                 candidateByFoldedWord.putIfAbsent(foldWord(normalized), normalized)
             }
     }
+    val frequencyPrior = HashMap<String, Float>()
+    bigramPredictor.swipeCandidates(pathFirst, SWIPE_FREQUENT_SCAN_LIMIT) { char ->
+        foldWord(char.toString()).firstOrNull() ?: char
+    }.forEach { (word, prior) ->
+        val normalized = normalizeWord(word)
+        val folded = foldWord(normalized)
+        candidateByFoldedWord.putIfAbsent(folded, normalized)
+        if (prior > (frequencyPrior[folded] ?: 0f)) frequencyPrior[folded] = prior
+    }
     if (candidateByFoldedWord.isEmpty()) return null
 
     val matches = rankSwipeGeometryCandidates(
@@ -406,7 +415,7 @@ private fun NboardImeService.resolveSwipeWordByGeometry(
     val scored = matches.asSequence()
         .mapNotNull { match ->
             val candidate = candidateByFoldedWord[match.word] ?: return@mapNotNull null
-            var adjustment = 0f
+            var adjustment = -SWIPE_FREQUENCY_PRIOR_WEIGHT * (frequencyPrior[match.word] ?: 0f)
             val unigram = learnedWordFrequency[candidate] ?: 0
             if (unigram > 0) {
                 adjustment -= (ln(1.0 + unigram) * 0.035).toFloat().coerceAtMost(0.18f)

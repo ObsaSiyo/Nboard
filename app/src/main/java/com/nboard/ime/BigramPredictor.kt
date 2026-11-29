@@ -6,6 +6,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.nio.channels.FileChannel
+import kotlin.math.ln
 import java.util.LinkedHashMap
 import java.util.Locale
 
@@ -64,6 +65,21 @@ class BigramPredictor(
                 }
             }
             return results
+        }
+
+        /** Most frequent words whose folded first letter is [first], with a 0..1 log-frequency prior. */
+        fun swipeCandidates(first: Char, limit: Int, foldChar: (Char) -> Char, into: MutableMap<String, Float>) {
+            val top = topUnigrams.firstOrNull()?.frequency ?: return
+            val scale = ln(1.0 + top)
+            val matches = topUnigramsByFirst.entries
+                .filter { foldChar(it.key) == first }
+                .flatMap { it.value.take(limit) }
+                .sortedByDescending { it.frequency }
+                .take(limit)
+            matches.forEach { entry ->
+                val prior = (ln(1.0 + entry.frequency) / scale).toFloat()
+                if (prior > (into[entry.word] ?: 0f)) into[entry.word] = prior
+            }
         }
 
         fun hasContext(previous: String): Boolean =
@@ -157,6 +173,21 @@ class BigramPredictor(
 
     fun invalidateCachedPredictions() {
         synchronized(lock) { predictionCache.clear() }
+    }
+
+    /** Frequency-ranked swipe vocabulary for the active prediction languages; word -> 0..1 prior. */
+    fun swipeCandidates(first: Char, limit: Int, foldChar: (Char) -> Char): Map<String, Float> {
+        ensureLoaded()
+        val result = HashMap<String, Float>()
+        when (synchronized(lock) { mode }) {
+            PredictionMode.FRENCH_ONLY -> frenchModel.swipeCandidates(first, limit, foldChar, result)
+            PredictionMode.ENGLISH_ONLY -> englishModel.swipeCandidates(first, limit, foldChar, result)
+            PredictionMode.BILINGUAL -> {
+                frenchModel.swipeCandidates(first, limit, foldChar, result)
+                englishModel.swipeCandidates(first, limit, foldChar, result)
+            }
+        }
+        return result
     }
 
     fun setMode(newMode: PredictionMode) {
