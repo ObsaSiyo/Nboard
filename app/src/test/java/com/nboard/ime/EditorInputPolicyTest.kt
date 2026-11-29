@@ -55,4 +55,14 @@ class EditorInputPolicyTest {
             assertFalse(EditorInputPolicy.allowsCorrection(inputType))
         }
     }
+
+    @Test
+    fun numberPhoneAndDateFieldsOpenOnDigitsButTextFieldsDoNot() {
+        listOf(InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME,
+            InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL).forEach {
+            assertTrue(EditorInputPolicy.prefersNumberPad(it))
+        }
+        listOf(InputType.TYPE_CLASS_TEXT, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            0).forEach { assertFalse(EditorInputPolicy.prefersNumberPad(it)) }
+    }
 }

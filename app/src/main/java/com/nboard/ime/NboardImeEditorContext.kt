@@ -142,6 +142,12 @@ internal object EditorInputPolicy {
             variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
     }
 
+    /** Number, phone and date fields open on digits; the user can still switch back to letters. */
+    fun prefersNumberPad(inputType: Int): Boolean = when (inputType and InputType.TYPE_MASK_CLASS) {
+        InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME -> true
+        else -> false
+    }
+
     fun allowsCorrection(inputType: Int): Boolean {
         if (!allowsPrediction(inputType)) return false
         return when (inputType and InputType.TYPE_MASK_VARIATION) {

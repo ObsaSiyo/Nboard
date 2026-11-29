@@ -429,6 +429,7 @@ class NboardImeService : InputMethodService() {
             swipeTrailView.fadeOutTrail()
         }
         refreshAutoShiftFromContext()
+        if (!restarting) isNumbersMode = EditorInputPolicy.prefersNumberPad(info?.inputType ?: 0)
         if (::aiModeButton.isInitialized) {
             applyTypographyAndIcons()
             renderKeyRows()
