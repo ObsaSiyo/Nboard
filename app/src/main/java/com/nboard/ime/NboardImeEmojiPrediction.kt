@@ -15,7 +15,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
-internal fun NboardImeService.onEmojiChosen(emoji: String) {
+internal fun NboardImeService.onEmojiChosen(chosen: String) {
+    val emoji = applySkinTone(chosen, SkinToneSetting.load(this))
     featureTextInput?.let {
         it.commitText(emoji, 1)
         return
@@ -35,7 +36,7 @@ internal fun NboardImeService.filterEmojiCandidates(text: Editable?): List<Strin
     return if (query.isBlank()) {
         allEmojiCatalog
     } else {
-        allEmojiCatalog.filter { emoji ->
+        matchingKaomoji(query) + allEmojiCatalog.filter { emoji ->
             emoji.contains(query) || emojiSearchBlob(emoji).contains(query)
         }
     }
@@ -168,13 +169,14 @@ internal fun NboardImeService.buildEmojiGridKey(
     return AppCompatButton(this).apply {
         text = emoji
         setAllCaps(false)
-        textSize = 18f
+        val wide = emoji.length > 4 && emoji.none { Character.isSurrogate(it) }
+        textSize = if (wide) 12f else 18f
         background = uiDrawable(R.drawable.bg_key)
         setTextColor(uiColor(R.color.key_text))
         gravity = Gravity.CENTER
         flattenView(this)
         bindPressAction(this) { onEmojiChosen(emoji) }
-        layoutParams = LinearLayout.LayoutParams(dp(widthDp), dp(heightDp)).also {
+        layoutParams = LinearLayout.LayoutParams(dp(if (wide) widthDp * 2 else widthDp), dp(heightDp)).also {
             if (marginEndDp > 0) {
                 it.marginEnd = dp(marginEndDp)
             }

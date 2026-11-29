@@ -101,6 +101,15 @@ class TypingPreferencesActivity : AppCompatActivity() {
                     refresh()
                 }.setNegativeButton("Cancel", null).show()
         }
+        addButton("Emoji skin tone: ${SkinToneSetting.load(this).label}") {
+            val tones = SkinTone.entries
+            AlertDialog.Builder(this).setTitle("Emoji skin tone")
+                .setSingleChoiceItems(tones.map { it.label }.toTypedArray(), tones.indexOf(SkinToneSetting.load(this))) { dialog, which ->
+                    SkinToneSetting.save(this, tones[which])
+                    dialog.dismiss()
+                    refresh()
+                }.setNegativeButton("Cancel", null).show()
+        }
         addButton("Corrections per app") { startActivity(android.content.Intent(this, AppCorrectionsActivity::class.java)) }
         addButton("Reset options") { chooseResets() }
         rows.addView(NboardUi.label(this,
