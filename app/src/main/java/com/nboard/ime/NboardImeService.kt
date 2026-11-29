@@ -623,6 +623,9 @@ class NboardImeService : InputMethodService() {
             KeyboardFontMode.GEIST -> ResourcesCompat.getFont(this, R.font.geist_variable)
             KeyboardFontMode.INTER -> ResourcesCompat.getFont(this, R.font.inter_variable)
             KeyboardFontMode.ROBOTO -> Typeface.create("sans-serif", Typeface.NORMAL)
+        }?.let { base ->
+            // System "High contrast text" asks for heavier glyphs on every key.
+            if (isHighContrastText(contentResolver)) Typeface.create(base, Typeface.BOLD) else base
         }
 
         textGenerationClient = when (KeyboardModeSettings.loadAiProvider(this)) {
