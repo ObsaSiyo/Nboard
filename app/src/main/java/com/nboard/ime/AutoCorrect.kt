@@ -121,6 +121,12 @@ class AutoCorrect(
         (vectorCandidates as? VectorWordIndex)?.preload()
     }
 
+    /** Drops the native vector connection and memoized corrections; [preload] restores them. */
+    fun trimMemory() {
+        (vectorCandidates as? VectorWordIndex)?.release()
+        synchronized(lock) { correctionCache.clear() }
+    }
+
     fun close() {
         (vectorCandidates as? VectorWordIndex)?.close()
     }

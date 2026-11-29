@@ -328,6 +328,14 @@ class NboardImeService : InputMethodService() {
         return true
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level < TRIM_MEMORY_BACKGROUND || !unlockedStateInitialized) return
+        savePredictionLearning(force = false)
+        predictionRenderCache = null
+        autoCorrectEngine.trimMemory()
+    }
+
     override fun onDestroy() {
         cancelAiGeneration()
         inlineAutofill?.finishInput()
@@ -418,6 +426,7 @@ class NboardImeService : InputMethodService() {
         if (!initializeUnlockedStateIfAvailable()) return
         if (usingBasicInputView) setInputView(onCreateInputView())
         inlineAutofill?.startInputView()
+        if (unlockedStateInitialized) serviceScope.launch(Dispatchers.Default) { autoCorrectEngine.preload() }
         updateSmartTypingBehavior(info)
         reloadTypingSettings()
         if (!EditorInputPolicy.isPassword(info?.inputType ?: 0)) AppCorrections.note(this, info?.packageName)

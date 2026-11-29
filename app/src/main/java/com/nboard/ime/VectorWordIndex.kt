@@ -83,6 +83,15 @@ internal class VectorWordIndex(private val context: Context) : VectorCandidates 
         }
     }
 
+    /** Frees the native connection under memory pressure; [preload] reopens it on next use. */
+    fun release() {
+        synchronized(lock) {
+            ready = false
+            initialized = false
+            connection?.let(::disable)
+        }
+    }
+
     private fun disable(db: SQLiteConnection) {
         ready = false
         connection = null
