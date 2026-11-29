@@ -24,15 +24,25 @@ android {
         applicationId = "com.nboard.ime"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.5.1"
+        versionCode = 11
+        versionName = "1.6.0-fork.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GEMINI_API_KEY", "\"${localProperty("GEMINI_API_KEY")}\"")
     }
 
+    signingConfigs {
+        create("forkRelease") {
+            storeFile = providers.environmentVariable("NBOARD_RELEASE_KEYSTORE").orNull?.let(::file)
+            storePassword = providers.environmentVariable("NBOARD_RELEASE_STORE_PASSWORD").orNull
+            keyAlias = providers.environmentVariable("NBOARD_RELEASE_KEY_ALIAS").orNull
+            keyPassword = providers.environmentVariable("NBOARD_RELEASE_KEY_PASSWORD").orNull
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("forkRelease")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
