@@ -12,6 +12,7 @@
         android:icon="@drawable/ic_launcher_logo"
         android:roundIcon="@drawable/ic_launcher_logo"
         android:label="Nboard"
+        android:enableOnBackInvokedCallback="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.Nboard">
         <activity
