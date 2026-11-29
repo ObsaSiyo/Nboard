@@ -20,17 +20,37 @@ internal data class TextReplacementUndo(
     val delimiter: String
 )
 
+internal data class TouchCorrection(val index: Int, val alternative: Char)
+
 internal class TypingSessionState {
     var lastSpaceAtMs = 0L
     var lastSpaceEditorSessionId = -1L
     var pendingReplacement: TextReplacementUndo? = null
     var observedResetGeneration: Long? = null
     var maxShortcutLength = 0
+    private val touchedWord = StringBuilder(24)
+    private var touchCorrection: TouchCorrection? = null
+    val touchLocation = IntArray(2)
+
+    fun recordLetterTouch(letter: Char, alternative: Char?) {
+        if (touchedWord.length >= 24) clearTouchWord()
+        if (alternative != null) touchCorrection = TouchCorrection(touchedWord.length, alternative)
+        touchedWord.append(letter.lowercaseChar())
+    }
+
+    fun correctionFor(word: String): TouchCorrection? =
+        touchCorrection?.takeIf { touchedWord.length == word.length && touchedWord.toString() == word }
+
+    fun clearTouchWord() {
+        touchedWord.setLength(0)
+        touchCorrection = null
+    }
 
     fun reset() {
         lastSpaceAtMs = 0L
         lastSpaceEditorSessionId = -1L
         pendingReplacement = null
+        clearTouchWord()
     }
 }
 

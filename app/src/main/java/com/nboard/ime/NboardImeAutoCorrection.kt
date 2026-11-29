@@ -37,6 +37,7 @@ internal fun NboardImeService.commitWordPrediction(predictedWord: String) {
     recordLearnedTransition(previousWord1, normalizedWord, boost = 3)
     recordLearnedTrigram(previousWord2, previousWord1, normalizedWord, boost = 3)
     learnPredictionFromContext(inputConnection)
+    typingSession.clearTouchWord()
     pendingAutoCorrection = null
     val consumedOneShot = consumeOneShotShiftIfNeeded(word)
     refreshAutoShiftFromContextAndRerender(consumedOneShot)
@@ -181,7 +182,7 @@ internal fun NboardImeService.applyAutoCorrectionBeforeDelimiter(inputConnection
     if (suggestion == null) {
         autoCorrectEngine.setModeFromKeyboardMode(keyboardLanguageMode)
         val startNanos = SystemClock.elapsedRealtimeNanos()
-        suggestion = autoCorrectEngine.correct(normalizedSource, previousWord)
+        suggestion = autoCorrectEngine.correct(normalizedSource, previousWord, typingSession.correctionFor(normalizedSource))
         val elapsedMs = (SystemClock.elapsedRealtimeNanos() - startNanos) / 1_000_000L
         if (elapsedMs > AUTOCORRECT_SLOW_LOG_THRESHOLD_MS) {
             Log.w(TAG, "Autocorrect took ${elapsedMs}ms for '$normalizedSource'")

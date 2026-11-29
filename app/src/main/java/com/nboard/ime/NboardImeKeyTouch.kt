@@ -227,6 +227,36 @@ internal fun NboardImeService.setIcon(button: ImageButton, drawableRes: Int, tin
     iconPresentations[button] = IconPresentation(keyboardUiContext, drawableRes, resolvedTint)
 }
 
+internal fun NboardImeService.recordLetterKeyTouch(view: View, letter: Char, rawX: Float, rawY: Float) {
+    val location = typingSession.touchLocation
+    view.getLocationOnScreen(location)
+    val centerX = location[0] + view.width / 2f
+    val centerY = location[1] + view.height / 2f
+    val dx = rawX - centerX
+    val dy = rawY - centerY
+    val ownDistanceSquared = dx * dx + dy * dy
+    var nearest: Char? = null
+    var nearestDistanceSquared = Float.POSITIVE_INFINITY
+    swipeLetterKeyByView.forEach { (other, token) ->
+        if (other === view || !other.isShown || other.width == 0 || other.height == 0) return@forEach
+        val candidate = token.singleOrNull() ?: return@forEach
+        other.getLocationOnScreen(location)
+        val otherDx = rawX - location[0] - other.width / 2f
+        val otherDy = rawY - location[1] - other.height / 2f
+        val distanceSquared = otherDx * otherDx + otherDy * otherDy
+        if (distanceSquared < nearestDistanceSquared) {
+            nearest = candidate
+            nearestDistanceSquared = distanceSquared
+        }
+    }
+    val keySize = minOf(view.width, view.height).toFloat()
+    val alternative = nearest.takeIf {
+        nearestDistanceSquared <= ownDistanceSquared * 1.35f * 1.35f &&
+            nearestDistanceSquared <= keySize * keySize
+    }
+    typingSession.recordLetterTouch(letter, alternative)
+}
+
 internal fun NboardImeService.configureKeyTouch(
     view: View,
     repeatOnHold: Boolean,
@@ -245,6 +275,13 @@ internal fun NboardImeService.configureKeyTouch(
     var repeatRunnable: Runnable? = null
     var longPressRunnable: Runnable? = null
     var swipeActiveForThisPointer = false
+
+    fun tap() {
+        swipeToken?.singleOrNull()?.let { letter ->
+            recordLetterKeyTouch(view, letter, longPressStartX, longPressStartY)
+        }
+        onTap()
+    }
 
     view.setOnTouchListener { touchedView, event ->
         if (!touchedView.isEnabled) {
@@ -269,17 +306,17 @@ internal fun NboardImeService.configureKeyTouch(
                 performKeyHaptic(touchedView)
 
                 if (repeatOnHold) {
-                    onTap()
+                    tap()
                     repeatRunnable = object : Runnable {
                         override fun run() {
-                            onTap()
+                            tap()
                             touchedView.postDelayed(this, KEY_REPEAT_INTERVAL_MS)
                         }
                     }
                     touchedView.postDelayed(repeatRunnable!!, KEY_REPEAT_START_DELAY_MS)
                 } else if (longPressAction != null) {
                     if (tapOnDown) {
-                        onTap()
+                        tap()
                     }
                     longPressRunnable = Runnable {
                         longPressTriggered = true
@@ -293,7 +330,7 @@ internal fun NboardImeService.configureKeyTouch(
                     )
                     touchedView.postDelayed(longPressRunnable!!, longPressDelay)
                 } else if (tapOnDown) {
-                    onTap()
+                    tap()
                 }
                 true
             }
@@ -355,7 +392,7 @@ internal fun NboardImeService.configureKeyTouch(
                 }
 
                 if (!repeatOnHold && !tapOnDown && !longPressTriggered) {
-                    onTap()
+                    tap()
                 }
                 true
             }

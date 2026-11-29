@@ -137,7 +137,9 @@ class AutoCorrect(
         setMode(resolved)
     }
 
-    fun correct(word: String, previousWord: String?): String? {
+    fun correct(word: String, previousWord: String?): String? = correct(word, previousWord, null)
+
+    internal fun correct(word: String, previousWord: String?, touch: TouchCorrection?): String? {
         ensureLoaded()
 
         val normalizedWord = normalizeWord(word)
@@ -150,12 +152,14 @@ class AutoCorrect(
         val cacheKey = "$activeMode|$hint|${normalizeWord(previousWord.orEmpty())}|$normalizedWord"
 
         synchronized(lock) {
-            if (correctionCache.containsKey(cacheKey)) {
+            if (touch == null && correctionCache.containsKey(cacheKey)) {
                 return correctionCache[cacheKey]
             }
         }
 
-        val suggestion = preCorrect(normalizedWord, activeMode, hint) ?: when (activeMode) {
+        val suggestion = preCorrect(normalizedWord, activeMode, hint)
+            ?: touchSuggestion(normalizedWord, activeMode, hint, touch)
+            ?: when (activeMode) {
             AutoCorrectMode.FRENCH_ONLY ->
                 findBestSuggestion(normalizedWord, frenchDictionary, FRENCH_ALPHABET)
 
@@ -167,7 +171,7 @@ class AutoCorrect(
         }
 
         val result = suggestion?.takeIf { it != normalizedWord }
-        synchronized(lock) {
+        if (touch == null) synchronized(lock) {
             correctionCache[cacheKey] = result
         }
         return result
@@ -201,6 +205,30 @@ class AutoCorrect(
         }
         return if (restoreFrench) frenchDictionary.restore(word) else null
     }
+    private fun touchSuggestion(
+        word: String,
+        activeMode: AutoCorrectMode,
+        hint: BilingualLanguageHint,
+        touch: TouchCorrection?
+    ): String? {
+        if (touch == null || touch.index !in word.indices ||
+            frenchDictionary.contains(word) || englishDictionary.contains(word)) return null
+        val candidate = word.replaceRange(touch.index, touch.index + 1, touch.alternative.toString())
+        val french = frenchDictionary.frequency(candidate)
+        val english = englishDictionary.frequency(candidate)
+        return when (activeMode) {
+            AutoCorrectMode.FRENCH_ONLY -> candidate.takeIf { french > 0 }
+            AutoCorrectMode.ENGLISH_ONLY -> candidate.takeIf { english > 0 }
+            AutoCorrectMode.BILINGUAL -> candidate.takeIf {
+                when (hint) {
+                    BilingualLanguageHint.FRENCH -> french > 0
+                    BilingualLanguageHint.ENGLISH -> english > 0
+                    BilingualLanguageHint.UNKNOWN -> french > 0 || english > 0
+                }
+            }
+        }
+    }
+
     private fun correctBilingual(word: String, hint: BilingualLanguageHint): String? {
         if (frenchDictionary.contains(word) || englishDictionary.contains(word)) {
             return null

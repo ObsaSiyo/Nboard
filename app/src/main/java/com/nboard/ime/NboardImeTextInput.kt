@@ -197,11 +197,13 @@ internal fun NboardImeService.commitSwipeWord(word: String) {
     recordLearnedTrigram(previousWord2, previousWord1, normalizedWord, boost = 2)
     learnPredictionFromContext(inputConnection)
     pendingAutoCorrection = null
+    typingSession.clearTouchWord()
     val consumedOneShot = consumeOneShotShiftIfNeeded(commitWord)
     refreshAutoShiftFromContextAndRerender(consumedOneShot)
 }
 
 internal fun NboardImeService.deleteOneCharacter() {
+    typingSession.clearTouchWord()
     featureTextInput?.let { feature ->
         if (!feature.getSelectedText(0).isNullOrEmpty()) feature.commitText("", 1)
         else feature.deleteSurroundingTextInCodePoints(1, 0)
@@ -412,6 +414,7 @@ internal fun NboardImeService.commitKeyText(text: String) {
             committedSuffix = committedSuffix
         )
     } else null
+    if (committedChar == null || !committedChar.isLetter()) typingSession.clearTouchWord()
     val consumedOneShot = consumeOneShotShiftIfNeeded(if (replacement != null) replacement.second else text)
     refreshAutoShiftFromContextAndRerender(consumedOneShot)
 }

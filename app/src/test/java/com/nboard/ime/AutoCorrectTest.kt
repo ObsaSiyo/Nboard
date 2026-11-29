@@ -121,4 +121,30 @@ class AutoCorrectTest {
 
         assertEquals("heap", engine.correct("hea", null))
     }
+
+    @Test
+    fun nearbyTouchPrefersIntendedKeyWithoutRewritingKnownWords() {
+        val engine = AutoCorrect(
+            frenchFrequencies = emptyMap(),
+            englishFrequencies = mapOf("hello" to 200, "jello" to 20_000),
+            mode = AutoCorrect.AutoCorrectMode.ENGLISH_ONLY
+        )
+        assertEquals("jello", engine.correct("gello", null))
+        assertEquals("hello", engine.correct("gello", null, TouchCorrection(0, 'h')))
+        assertEquals("jello", engine.correct("gello", null))
+        assertNull(engine.correct("hello", null, TouchCorrection(0, 'j')))
+    }
+
+    @Test
+    fun touchEvidenceMustMatchCurrentWord() {
+        val session = TypingSessionState()
+        session.recordLetterTouch('g', 'h')
+        session.recordLetterTouch('e', null)
+        assertNull(session.correctionFor("get"))
+        session.recordLetterTouch('t', null)
+        assertEquals(TouchCorrection(0, 'h'), session.correctionFor("get"))
+        session.clearTouchWord()
+        assertNull(session.correctionFor("get"))
+    }
+
 }
