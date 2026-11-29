@@ -110,6 +110,15 @@ class TypingPreferencesActivity : AppCompatActivity() {
                     refresh()
                 }.setNegativeButton("Cancel", null).show()
         }
+        addButton("Split keyboard: ${SplitSetting.load(this).label}") {
+            val modes = SplitMode.entries
+            AlertDialog.Builder(this).setTitle("Split keyboard")
+                .setSingleChoiceItems(modes.map { it.label }.toTypedArray(), modes.indexOf(SplitSetting.load(this))) { dialog, which ->
+                    SplitSetting.save(this, modes[which])
+                    dialog.dismiss()
+                    refresh()
+                }.setNegativeButton("Cancel", null).show()
+        }
         addButton("Corrections per app") { startActivity(android.content.Intent(this, AppCorrectionsActivity::class.java)) }
         addButton("Reset options") { chooseResets() }
         rows.addView(NboardUi.label(this,

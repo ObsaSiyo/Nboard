@@ -256,6 +256,7 @@ class NboardImeService : InputMethodService() {
     internal var stickerSuggestion: java.io.File? = null
     internal var correctionsOffPackages: Set<String> = emptySet()
     internal var keyHeightPercent = KeyHeightSetting.DEFAULT_PERCENT
+    private var splitLetters = false
     internal var predictionRenderCache: PredictionRenderCache? = null
     internal val swipeLetterKeyByView = LinkedHashMap<View, String>()
     internal var activeSwipeTypingSession: SwipeTypingSession? = null
@@ -624,6 +625,10 @@ class NboardImeService : InputMethodService() {
         voiceInputEnabled = KeyboardModeSettings.loadVoiceInputEnabled(this)
         hapticMode = KeyboardModeSettings.loadHapticMode(this)
         keyHeightPercent = KeyHeightSetting.load(this)
+        splitActive(SplitSetting.load(this), resources.configuration.screenWidthDp).let { active ->
+            if (active != splitLetters) keyRowsPresentation = null
+            splitLetters = active
+        }
         isNumberRowEnabled = KeyboardModeSettings.loadNumberRowEnabled(this)
         autoSpaceAfterPunctuationEnabled = KeyboardModeSettings.loadAutoSpaceAfterPunctuationEnabled(this)
         autoCapitalizeAfterPunctuationEnabled = KeyboardModeSettings.loadAutoCapitalizeAfterPunctuationEnabled(this)
@@ -1402,6 +1407,14 @@ class NboardImeService : InputMethodService() {
             }
             if (swipeToken != null) {
                 swipeLetterKeyByView[keyView] = swipeToken
+            }
+            if (splitLetters && shiftAware && index == splitGapAfter(labels.size)) {
+                // Centre gap for two-thumb typing on wide screens; weight keeps keys aligned across rows.
+                row.addView(View(this).apply {
+                    isClickable = false
+                    isFocusable = false
+                    layoutParams = LinearLayout.LayoutParams(0, keyHeightPx(KEY_HEIGHT_DP), SPLIT_GAP_WEIGHT)
+                })
             }
         }
     }
