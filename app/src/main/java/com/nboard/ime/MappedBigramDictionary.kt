@@ -41,6 +41,8 @@ internal class MappedBigramDictionary(buffer: ByteBuffer) {
         frequenciesSorted = sorted
     }
 
+    fun hasContext(previous: String): Boolean = offsetsByPrevious.containsKey(normalize(previous))
+
     fun topMatches(previous: String, prefix: String, limit: Int): List<Pair<String, Long>> {
         if (limit <= 0) return emptyList()
         val offsets = offsetsByPrevious[normalize(previous)] ?: return emptyList()

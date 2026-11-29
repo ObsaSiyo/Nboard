@@ -66,6 +66,9 @@ class BigramPredictor(
             return results
         }
 
+        fun hasContext(previous: String): Boolean =
+            mappedBigrams?.hasContext(previous) ?: bigramsByPrevious.containsKey(previous)
+
         fun topBigramMatches(previousWord: String, prefix: String, limit: Int): List<FrequencyEntry> {
             val previous = normalizeToken(previousWord)
             if (previous.isBlank()) {
@@ -111,6 +114,7 @@ class BigramPredictor(
 
     private var frenchModel = LanguageModel.empty()
     private var englishModel = LanguageModel.empty()
+    @Volatile private var contextCorrector: ((String) -> String?)? = null
 
     private val predictionCache = object : LinkedHashMap<String, List<String>>(cacheCapacity, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<String>>): Boolean {
@@ -146,6 +150,15 @@ class BigramPredictor(
         ensureLoaded()
     }
 
+    fun setContextCorrector(corrector: (String) -> String?) {
+        contextCorrector = corrector
+        invalidateCachedPredictions()
+    }
+
+    fun invalidateCachedPredictions() {
+        synchronized(lock) { predictionCache.clear() }
+    }
+
     fun setMode(newMode: PredictionMode) {
         synchronized(lock) {
             if (mode == newMode) {
@@ -175,8 +188,19 @@ class BigramPredictor(
         }
 
         val normalizedPrevious = normalizeToken(previousWord.orEmpty())
-        val hint = languageHint(normalizedPrevious)
         val activeMode = synchronized(lock) { mode }
+        val context = if (normalizedPrevious.length >= 6 &&
+            !frenchModel.hasContext(normalizedPrevious) &&
+            !englishModel.hasContext(normalizedPrevious)) {
+            contextCorrector?.invoke(normalizedPrevious)?.let(::normalizeToken)?.takeIf { corrected ->
+                when (activeMode) {
+                    PredictionMode.FRENCH_ONLY -> frenchModel.hasContext(corrected)
+                    PredictionMode.ENGLISH_ONLY -> englishModel.hasContext(corrected)
+                    PredictionMode.BILINGUAL -> frenchModel.hasContext(corrected) || englishModel.hasContext(corrected)
+                }
+            } ?: normalizedPrevious
+        } else normalizedPrevious
+        val hint = languageHint(context)
         val cacheKey = "$activeMode|$hint|$normalizedPrevious|$prefix"
 
         synchronized(lock) {
@@ -187,18 +211,18 @@ class BigramPredictor(
             PredictionMode.FRENCH_ONLY -> predictSingleLanguage(
                 model = frenchModel,
                 prefix = prefix,
-                previousWord = normalizedPrevious
+                previousWord = context
             )
 
             PredictionMode.ENGLISH_ONLY -> predictSingleLanguage(
                 model = englishModel,
                 prefix = prefix,
-                previousWord = normalizedPrevious
+                previousWord = context
             )
 
             PredictionMode.BILINGUAL -> predictBilingual(
                 prefix = prefix,
-                previousWord = normalizedPrevious,
+                previousWord = context,
                 hint = hint
             )
         }

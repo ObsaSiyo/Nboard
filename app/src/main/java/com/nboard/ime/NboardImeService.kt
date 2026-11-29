@@ -292,9 +292,11 @@ class NboardImeService : InputMethodService() {
         autoCorrectEngine = AutoCorrect(this)
         autoCorrectEngine.setModeFromKeyboardMode(keyboardLanguageMode)
         bigramPredictor = BigramPredictor(this)
+        bigramPredictor.setContextCorrector { previous -> autoCorrectEngine.correct(previous, null) }
         bigramPredictor.setModeFromKeyboardMode(keyboardLanguageMode)
         serviceScope.launch(Dispatchers.Default) {
             autoCorrectEngine.preload()
+            bigramPredictor.invalidateCachedPredictions()
             bigramPredictor.preload()
         }
 

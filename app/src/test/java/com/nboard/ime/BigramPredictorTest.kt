@@ -179,4 +179,27 @@ class BigramPredictorTest {
         assertEquals(listOf("want", "vais", "will"), predictor.predictWords("", "hello"))
     }
 
+    @Test
+    fun vectorCorrectedUnknownContextPrioritizesItsNextWords() {
+        val correction = AutoCorrect(
+            frenchFrequencies = emptyMap(),
+            englishFrequencies = mapOf("different" to 10_000),
+            mode = AutoCorrect.AutoCorrectMode.ENGLISH_ONLY,
+            vectorCandidates = VectorCandidates { _, language ->
+                if (language == "en") listOf(VectorCandidate("different", 0)) else emptyList()
+            }
+        )
+        val predictor = BigramPredictor(
+            frenchUnigrams = emptyMap(),
+            englishUnigrams = mapOf("changes" to 100L, "choices" to 50L, "chances" to 40L),
+            frenchBigrams = emptyMap(),
+            englishBigrams = mapOf("different" to mapOf("choices" to 1_000L)),
+            mode = BigramPredictor.PredictionMode.ENGLISH_ONLY
+        )
+        assertEquals(listOf("changes", "choices", "chances"), predictor.predictWords("ch", "difernt"))
+        predictor.setContextCorrector { previous -> correction.correct(previous, null) }
+        assertEquals(listOf("choices", "changes", "chances"), predictor.predictWords("ch", "difernt"))
+        assertEquals(listOf("changes", "choices", "chances"), predictor.predictWords("ch", "unrelated"))
+    }
+
 }
