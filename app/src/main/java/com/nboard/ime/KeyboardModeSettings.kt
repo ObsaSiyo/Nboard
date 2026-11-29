@@ -216,6 +216,22 @@ object KeyboardModeSettings {
         ), baseline)
     }
 
+    /**
+     * Local edit/import: unlike [applyDictionaryLocal] this leaves the sync baseline alone so a
+     * deletion remains a deletion at the next sync instead of being treated as unchanged.
+     */
+    @Synchronized internal fun replaceDictionaryLocal(context: Context, expected: DictionaryData, updated: DictionaryData): Boolean {
+        if (readDictionaryLocal(context).data != expected) return false
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.edit()
+            .putString(KEY_LEARNED_WORD_COUNTS_JSON, JSONObject(updated.words).toString())
+            .putString(KEY_LEARNED_BIGRAM_COUNTS_JSON, JSONObject(updated.bigrams).toString())
+            .putString(KEY_LEARNED_TRIGRAM_COUNTS_JSON, JSONObject(updated.trigrams).toString())
+            .putString(KEY_TEXT_REPLACEMENTS, JSONObject(updated.replacements).toString())
+            .putLong(KEY_LEARNING_RESET_GENERATION, prefs.getLong(KEY_LEARNING_RESET_GENERATION, 0L) + 1)
+            .commit()
+    }
+
     /** Compare and commit all four real typing stores and their last synced baseline atomically. */
     @Synchronized internal fun applyDictionaryLocal(context: Context, expected: DictionaryLocal, merged: DictionaryData): Boolean {
         if (readDictionaryLocal(context) != expected) return false

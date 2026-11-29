@@ -91,6 +91,7 @@ class TypingPreferencesActivity : AppCompatActivity() {
             addButton("$shortcut  →  $phrase") { editReplacement(shortcut) }
         }
         addButton("Add text replacement") { editReplacement(null) }
+        addButton("Personal dictionary") { startActivity(android.content.Intent(this, PersonalDictionaryActivity::class.java)) }
         addButton("Reset learned dictionary") {
             AlertDialog.Builder(this).setTitle("Reset learned dictionary?")
                 .setMessage("This permanently removes learned words, predictions, and rejected corrections. Text replacements are kept.")
