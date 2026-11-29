@@ -22,6 +22,37 @@
         android:visibility="gone" />
 
     <LinearLayout
+        android:id="@+id/typingTools"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="4dp"
+        android:orientation="vertical">
+        <LinearLayout
+            android:id="@+id/typingToolsRow"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:orientation="horizontal" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/inputToolsPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone" />
+
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/phraseSuggestionButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/design_system_target"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/bg_chip"
+        android:textColor="?attr/colorKeyText"
+        android:textAllCaps="false"
+        android:visibility="gone" />
+
+    <LinearLayout
         android:id="@+id/aiQuickActionsRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -36,13 +67,13 @@
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:background="@drawable/bg_ai_quick_action"
-            android:fontFamily="serif"
+            android:fontFamily="@font/geist_variable"
             android:gravity="center"
             android:padding="0dp"
             android:text="Summarize"
             android:textAllCaps="false"
             android:textColor="@color/ai_text"
-            android:textSize="13sp" />
+            android:textSize="@dimen/design_system_type_action" />
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/aiFixGrammarButton"
@@ -51,13 +82,13 @@
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:background="@drawable/bg_ai_quick_action"
-            android:fontFamily="serif"
+            android:fontFamily="@font/geist_variable"
             android:gravity="center"
             android:padding="0dp"
             android:text="Fix Grammar"
             android:textAllCaps="false"
             android:textColor="@color/ai_text"
-            android:textSize="13sp" />
+            android:textSize="@dimen/design_system_type_action" />
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/aiExpandButton"
@@ -65,13 +96,13 @@
             android:layout_height="36dp"
             android:layout_weight="1"
             android:background="@drawable/bg_ai_quick_action"
-            android:fontFamily="serif"
+            android:fontFamily="@font/geist_variable"
             android:gravity="center"
             android:padding="0dp"
             android:text="Expand"
             android:textAllCaps="false"
             android:textColor="@color/ai_text"
-            android:textSize="13sp" />
+            android:textSize="@dimen/design_system_type_action" />
     </LinearLayout>
 
     <FrameLayout
@@ -114,7 +145,7 @@
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:background="@android:color/transparent"
-                android:fontFamily="@font/inter_variable"
+                android:fontFamily="@font/geist_variable"
                 android:hint="Ask AI"
                 android:imeOptions="actionSend"
                 android:inputType="textMultiLine"
@@ -189,7 +220,7 @@
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:background="@android:color/transparent"
-                android:fontFamily="@font/inter_variable"
+                android:fontFamily="@font/geist_variable"
                 android:hint="Search emoji"
                 android:imeOptions="actionDone"
                 android:inputType="text"
@@ -275,6 +306,22 @@
         </HorizontalScrollView>
     </LinearLayout>
 
+    <HorizontalScrollView
+        android:id="@+id/inlineAutofillScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/inlineAutofillSuggestions"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
     <LinearLayout
         android:id="@+id/recentClipboardRow"
         android:layout_width="match_parent"
@@ -289,14 +336,14 @@
             android:layout_width="wrap_content"
             android:layout_height="40dp"
             android:background="@drawable/bg_chip"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:gravity="start|center_vertical"
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:text="Recently copied text"
             android:textAllCaps="false"
             android:textColor="?attr/colorKeyText"
-            android:textSize="13sp" />
+            android:textSize="@dimen/design_system_type_action" />
 
         <View
             android:layout_width="0dp"
@@ -328,13 +375,13 @@
             android:layout_height="34dp"
             android:layout_weight="1"
             android:background="@drawable/bg_chip"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:gravity="center"
             android:paddingStart="8dp"
             android:paddingEnd="8dp"
             android:textAllCaps="false"
             android:textColor="?attr/colorKeyText"
-            android:textSize="13sp" />
+            android:textSize="@dimen/design_system_type_action" />
 
         <TextView
             android:id="@+id/predictionSeparator1"
@@ -351,13 +398,13 @@
             android:layout_height="34dp"
             android:layout_weight="1"
             android:background="@drawable/bg_chip"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:gravity="center"
             android:paddingStart="8dp"
             android:paddingEnd="8dp"
             android:textAllCaps="false"
             android:textColor="?attr/colorKeyText"
-            android:textSize="13sp" />
+            android:textSize="@dimen/design_system_type_action" />
 
         <TextView
             android:id="@+id/predictionSeparator2"
@@ -374,13 +421,13 @@
             android:layout_height="34dp"
             android:layout_weight="1"
             android:background="@drawable/bg_chip"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:gravity="center"
             android:paddingStart="8dp"
             android:paddingEnd="8dp"
             android:textAllCaps="false"
             android:textColor="?attr/colorKeyText"
-            android:textSize="13sp" />
+            android:textSize="@dimen/design_system_type_action" />
     </LinearLayout>
 
     <FrameLayout
@@ -448,11 +495,11 @@
             android:layout_marginEnd="2dp"
             android:layout_weight="1.2"
             android:background="@drawable/bg_special_key"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:text="123"
             android:textAllCaps="false"
             android:textColor="?attr/colorKeyText"
-            android:textSize="13sp" />
+            android:textSize="@dimen/design_system_type_action" />
 
         <androidx.appcompat.widget.AppCompatImageButton
             android:id="@+id/aiModeButton"
@@ -471,7 +518,7 @@
             android:layout_marginEnd="2dp"
             android:layout_weight="0.85"
             android:background="@drawable/bg_key"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:gravity="center"
             android:text=","
             android:textAllCaps="false"
@@ -485,11 +532,11 @@
             android:layout_marginEnd="2dp"
             android:layout_weight="5.4"
             android:background="@drawable/bg_space_key"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:text="space"
             android:textAllCaps="false"
             android:textColor="?attr/colorSpaceText"
-            android:textSize="13sp" />
+            android:textSize="@dimen/design_system_type_action" />
 
         <Button
             android:id="@+id/rightPunctuationButton"
@@ -498,7 +545,7 @@
             android:layout_marginEnd="2dp"
             android:layout_weight="1"
             android:background="@drawable/bg_key"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:gravity="center"
             android:text="."
             android:textAllCaps="false"

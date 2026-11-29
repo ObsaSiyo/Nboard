@@ -1,5 +1,6 @@
 package com.nboard.ime
 
+import android.content.Context
 import android.content.ClipDescription
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -20,59 +21,128 @@ import androidx.appcompat.widget.AppCompatButton
 import androidx.appcompat.widget.AppCompatImageButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+
+private data class RecentClipboardPresentation(
+    val context: Context,
+    val display: String,
+    val isImage: Boolean,
+    val preview: Bitmap?,
+    val tint: Int
+)
+
+private fun recentClipboardPresentation(
+    context: Context,
+    text: String,
+    preview: Bitmap?,
+    tint: Int,
+    previous: RecentClipboardPresentation?
+): RecentClipboardPresentation {
+    val isImage = text.isBlank()
+    val display = if (isImage) {
+        "Image copied"
+    } else {
+        val visible = text.take(RECENT_CLIPBOARD_PREVIEW_CHAR_LIMIT).replace('\n', ' ')
+        if (text.length > RECENT_CLIPBOARD_PREVIEW_CHAR_LIMIT) {
+            "${visible.dropLast(1)}…"
+        } else {
+            visible
+        }
+    }
+    val shownPreview = if (isImage) preview else null
+    if (previous != null && previous.context === context &&
+        previous.display == display && previous.isImage == isImage &&
+        previous.preview === shownPreview && previous.tint == tint
+    ) {
+        return previous
+    }
+    return RecentClipboardPresentation(context, display, isImage, shownPreview, tint)
+}
 
 internal fun NboardImeService.renderRecentClipboardRow() {
     if (!isRecentClipboardChipInitialized()) {
         return
     }
-    val text = latestClipboardText.orEmpty().replace('\n', ' ')
+    val chip = recentClipboardChip
+    val text = latestClipboardText.orEmpty()
     val imageUri = latestClipboardImageUri
-    if (text.isBlank() && imageUri == null) {
+    if (!isUserStorageUnlocked() || text.isBlank() && imageUri == null) {
+        if (chip.getTag(R.id.recent_clipboard_render_snapshot) != null) {
+            chip.text = ""
+            chip.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, null, null)
+            chip.setTag(R.id.recent_clipboard_render_snapshot, null)
+        }
         return
     }
 
-    val isImage = imageUri != null && text.isBlank()
-    val display = if (isImage) {
-        "Image copied"
-    } else if (text.length > RECENT_CLIPBOARD_PREVIEW_CHAR_LIMIT) {
-        "${text.take(RECENT_CLIPBOARD_PREVIEW_CHAR_LIMIT - 1)}…"
-    } else {
-        text
+    val previous = chip.getTag(R.id.recent_clipboard_render_snapshot) as? RecentClipboardPresentation
+    val presentation = recentClipboardPresentation(
+        keyboardUiContext, text, latestClipboardImagePreview, uiColor(R.color.key_text), previous
+    )
+    if (previous?.display != presentation.display) {
+        chip.text = presentation.display
     }
-    recentClipboardChip.text = display
-    recentClipboardChip.contentDescription = if (isImage) {
-        "Paste recent clipboard image"
-    } else {
-        "Paste recent clipboard text"
-    }
-
-    val chipDrawable = if (isImage) {
-        latestClipboardImagePreview?.let { bitmap ->
-            BitmapDrawable(resources, bitmap)
-        } ?: uiDrawable(R.drawable.ic_clipboard_lucide)?.mutate()?.apply {
-            setTint(uiColor(R.color.key_text))
-        }
-    } else {
-        uiDrawable(R.drawable.ic_clipboard_lucide)?.mutate()?.apply {
-            setTint(uiColor(R.color.key_text))
+    if (previous == null || previous.context !== presentation.context ||
+        previous.isImage != presentation.isImage
+    ) {
+        chip.contentDescription = if (presentation.isImage) {
+            "Paste recent clipboard image"
+        } else {
+            "Paste recent clipboard text"
         }
     }
-    recentClipboardChip.setCompoundDrawablesRelativeWithIntrinsicBounds(chipDrawable, null, null, null)
-    recentClipboardChip.compoundDrawablePadding = dp(6)
-    recentClipboardChip.minWidth = 0
-    recentClipboardChip.minimumWidth = 0
-    (recentClipboardChip.layoutParams as? LinearLayout.LayoutParams)?.width = ViewGroup.LayoutParams.WRAP_CONTENT
-    if (isKeyboardRootInitialized() && keyboardRoot.width > 0) {
-        recentClipboardChip.maxWidth = keyboardRoot.width - dp(58)
+    if (previous == null || previous.context !== presentation.context ||
+        previous.isImage != presentation.isImage || previous.preview !== presentation.preview ||
+        previous.tint != presentation.tint
+    ) {
+        val chipDrawable = if (presentation.isImage) {
+            presentation.preview?.let { bitmap ->
+                BitmapDrawable(keyboardUiContext.resources, bitmap)
+            } ?: uiDrawable(R.drawable.ic_clipboard_lucide)?.mutate()?.apply {
+                setTint(presentation.tint)
+            }
+        } else {
+            uiDrawable(R.drawable.ic_clipboard_lucide)?.mutate()?.apply {
+                setTint(presentation.tint)
+            }
+        }
+        chip.setCompoundDrawablesRelativeWithIntrinsicBounds(chipDrawable, null, null, null)
+    }
+    if (previous !== presentation) {
+        chip.setTag(R.id.recent_clipboard_render_snapshot, presentation)
+    }
+    val drawablePadding = dp(6)
+    if (chip.compoundDrawablePadding != drawablePadding) {
+        chip.compoundDrawablePadding = drawablePadding
+    }
+    if (chip.minWidth != 0) {
+        chip.minWidth = 0
+    }
+    if (chip.minimumWidth != 0) {
+        chip.minimumWidth = 0
+    }
+    (chip.layoutParams as? LinearLayout.LayoutParams)?.let { params ->
+        if (params.width != ViewGroup.LayoutParams.WRAP_CONTENT) {
+            params.width = ViewGroup.LayoutParams.WRAP_CONTENT
+            chip.layoutParams = params
+        }
+    }
+    val maxWidth = if (isKeyboardRootInitialized() && keyboardRoot.width > 0) {
+        keyboardRoot.width - dp(58)
     } else {
-        recentClipboardChip.maxWidth = dp(280)
+        dp(280)
+    }
+    if (chip.maxWidth != maxWidth) {
+        chip.maxWidth = maxWidth
     }
 }
 
 
 internal fun NboardImeService.shouldShowRecentClipboardRow(): Boolean {
-    if (isAiMode || isClipboardOpen || isEmojiMode) {
+    if (isAiMode || isClipboardOpen || isEmojiMode ||
+        hasInlineAutofillSuggestions() || isInputToolPanelOpen() || !isUserStorageUnlocked()
+    ) {
         return false
     }
     val hasText = latestClipboardText.orEmpty().isNotBlank()
@@ -337,10 +407,20 @@ internal fun NboardImeService.resolveClipboardImageMimeType(
 
 internal fun NboardImeService.loadRecentClipboardImagePreview(uri: Uri) {
     val previewSizePx = dp(24).coerceAtLeast(24)
+    val capturedAtMs = latestClipboardAtMs
     serviceScope.launch(Dispatchers.IO) {
-        val decoded = decodeClipboardImagePreview(uri, previewSizePx)
+        val decoded = try {
+            decodeClipboardImagePreview(uri, previewSizePx)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(TAG, "Clipboard image preview unavailable", error)
+            null
+        }
         launch(Dispatchers.Main) {
-            if (latestClipboardImageUri != uri) {
+            if (latestClipboardImageUri != uri || latestClipboardAtMs != capturedAtMs ||
+                !isUserStorageUnlocked()
+            ) {
                 return@launch
             }
             latestClipboardImagePreview = decoded
@@ -402,16 +482,43 @@ internal fun NboardImeService.scheduleRecentClipboardExpiry() {
     }
 }
 
+internal fun NboardImeService.clearRecentClipboard() {
+    recentClipboardExpiryJob?.cancel()
+    recentClipboardExpiryJob = null
+    latestClipboardText = null
+    latestClipboardImageUri = null
+    latestClipboardImageMimeType = null
+    latestClipboardImagePreview = null
+    latestClipboardAtMs = 0L
+    latestClipboardDismissed = false
+    if (isAiModeButtonInitialized()) {
+        refreshUi()
+    }
+}
+
+internal fun isSensitiveClipboardDescription(description: ClipDescription?): Boolean =
+    description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
+
 internal fun NboardImeService.captureClipboardPrimary() {
+    if (!isUserStorageUnlocked()) {
+        clearRecentClipboard()
+        return
+    }
     val manager = clipboardManager ?: return
     try {
-        val clipData = manager.primaryClip ?: return
-        if (clipData.itemCount <= 0) {
+        val clipData = manager.primaryClip
+        if (clipData == null || clipData.itemCount <= 0) {
+            clearRecentClipboard()
             return
         }
-
-        val item = clipData.getItemAt(0)
         val description = manager.primaryClipDescription ?: clipData.description
+        if (isSensitiveClipboardDescription(description) ||
+            isSensitiveClipboardDescription(clipData.description)
+        ) {
+            clearRecentClipboard()
+            return
+        }
+        val item = clipData.getItemAt(0)
         val itemUri = item.uri
         val imageMimeType = resolveClipboardImageMimeType(description, itemUri)
 
@@ -433,6 +540,7 @@ internal fun NboardImeService.captureClipboardPrimary() {
 
         val itemText = item.coerceToText(this)?.toString()?.trim().orEmpty()
         if (itemText.isBlank()) {
+            clearRecentClipboard()
             return
         }
         clipboardHistoryStore.addItem(itemText)
@@ -449,8 +557,10 @@ internal fun NboardImeService.captureClipboardPrimary() {
             refreshUi()
         }
     } catch (error: SecurityException) {
+        clearRecentClipboard()
         Log.w(TAG, "Clipboard access denied", error)
     } catch (error: Exception) {
+        clearRecentClipboard()
         Log.w(TAG, "Clipboard read failed", error)
     }
 }

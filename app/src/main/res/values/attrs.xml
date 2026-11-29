@@ -7,5 +7,7 @@
     <attr name="colorSpaceText" format="color" />
     <attr name="colorSendBg" format="color" />
     <attr name="colorSendText" format="color" />
-    <attr name="colorPopupShadow" format="color" />
+    <attr name="colorActionPrimaryBg" format="color" />
+    <attr name="colorActionPrimaryPressedBg" format="color" />
+    <attr name="colorActionDisabledText" format="color" />
 </resources>

@@ -1,7 +1,9 @@
 package com.nboard.ime.ai
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -10,6 +12,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+
+internal fun isValidHttpsAiBaseUrl(baseUrl: String): Boolean {
+    val url = baseUrl.toHttpUrlOrNull() ?: return false
+    return url.scheme == "https" &&
+        url.username.isEmpty() &&
+        url.password.isEmpty() &&
+        url.query == null &&
+        url.fragment == null
+}
 
 class OpenAiCompatibleClient(
     private val baseUrl: String,
@@ -31,33 +42,33 @@ class OpenAiCompatibleClient(
             )
         }
 
-        val messages = JSONArray()
-        if (!systemInstruction.isNullOrBlank()) {
+        try {
+            val messages = JSONArray()
+            if (!systemInstruction.isNullOrBlank()) {
+                messages.put(
+                    JSONObject()
+                        .put("role", "system")
+                        .put("content", systemInstruction.trim())
+                )
+            }
             messages.put(
                 JSONObject()
-                    .put("role", "system")
-                    .put("content", systemInstruction.trim())
+                    .put("role", "user")
+                    .put("content", prompt)
             )
-        }
-        messages.put(
-            JSONObject()
-                .put("role", "user")
-                .put("content", prompt)
-        )
 
-        val requestJson = JSONObject()
-            .put("model", model.trim())
-            .put("messages", messages)
-            .put("max_tokens", 256)
+            val requestJson = JSONObject()
+                .put("model", model.trim())
+                .put("messages", messages)
+                .put("max_tokens", 256)
 
-        val request = Request.Builder()
-            .url("${baseUrl.trim().trimEnd('/')}/chat/completions")
-            .header("Authorization", "Bearer ${apiKey.trim()}")
-            .header("Content-Type", "application/json")
-            .post(requestJson.toString().toRequestBody(JSON_MEDIA_TYPE))
-            .build()
+            val request = Request.Builder()
+                .url("${baseUrl.trim().trimEnd('/')}/chat/completions")
+                .header("Authorization", "Bearer ${apiKey.trim()}")
+                .header("Content-Type", "application/json")
+                .post(requestJson.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .build()
 
-        try {
             httpClient.newCall(request).execute().use { response ->
                 val bodyString = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
@@ -86,6 +97,8 @@ class OpenAiCompatibleClient(
                 }
                 Result.success(text)
             }
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
             Result.failure(IOException(error.message ?: "AI provider request error", error))
         }

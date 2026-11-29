@@ -94,7 +94,7 @@ internal fun NboardImeService.moveCursorRight() {
 }
 
 internal fun NboardImeService.shouldHandleSwipeTyping(): Boolean {
-    if (!swipeTypingEnabled) {
+    if (!swipeTypingEnabled || !allowsEditorSwipeAndVoice()) {
         return false
     }
     if (isNumbersMode || isEmojiMode || isClipboardOpen || isAiMode || isGenerating || isVoiceListening || isVoiceStopping) {
@@ -104,7 +104,7 @@ internal fun NboardImeService.shouldHandleSwipeTyping(): Boolean {
 }
 
 internal fun NboardImeService.isVoiceInputLongPressAvailable(): Boolean {
-    if (!voiceInputEnabled) {
+    if (!voiceInputEnabled || !allowsEditorSwipeAndVoice()) {
         return false
     }
     if (isNumbersMode || isEmojiMode || isClipboardOpen || isAiMode || isGenerating) {
@@ -242,7 +242,7 @@ internal fun NboardImeService.finishSwipeTypingAndCommit(): Boolean {
     if (isSwipeTrailViewInitialized()) {
         swipeTrailView.fadeOutTrail()
     }
-    if (!session.isSwiping) {
+    if (!session.isSwiping || !shouldHandleSwipeTyping()) {
         return false
     }
     val now = SystemClock.elapsedRealtime()

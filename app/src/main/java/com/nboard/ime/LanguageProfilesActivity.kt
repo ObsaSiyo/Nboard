@@ -266,7 +266,7 @@ class LanguageProfilesActivity : AppCompatActivity() {
 
     private fun applyThemePreference(mode: AppThemeMode) {
         val nightMode = when (mode) {
-            AppThemeMode.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            AppThemeMode.SYSTEM, AppThemeMode.WALLPAPER -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
             AppThemeMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
             AppThemeMode.DARK,
             AppThemeMode.AMOLED -> AppCompatDelegate.MODE_NIGHT_YES
@@ -276,12 +276,10 @@ class LanguageProfilesActivity : AppCompatActivity() {
         }
     }
 
-    private fun themeStyleFor(mode: AppThemeMode): Int {
-        return if (mode == AppThemeMode.AMOLED) {
-            R.style.Theme_Nboard_Amoled
-        } else {
-            R.style.Theme_Nboard
-        }
+    private fun themeStyleFor(mode: AppThemeMode): Int = when (mode) {
+        AppThemeMode.AMOLED -> R.style.Theme_Nboard_Amoled
+        AppThemeMode.WALLPAPER -> R.style.Theme_Nboard_Wallpaper
+        else -> R.style.Theme_Nboard
     }
 
     private data class ProfileViews(

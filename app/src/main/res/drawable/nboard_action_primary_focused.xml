@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="?attr/colorActionPrimaryBg" />
+    <stroke android:width="@dimen/design_system_focus_stroke" android:color="?attr/colorKeyText" />
+    <corners android:radius="@dimen/design_system_action_radius" />
+</shape>

@@ -101,6 +101,7 @@ internal fun NboardImeService.isCorrectionSuppressed(source: String, corrected: 
 }
 
 internal fun NboardImeService.recordRejectedCorrection(source: String, corrected: String) {
+    if (!allowsEditorLearning()) return
     val key = correctionPairKey(normalizeWord(source), normalizeWord(corrected))
     val next = (rejectedCorrections[key] ?: 0) + 1
     rejectedCorrections[key] = next
@@ -125,6 +126,8 @@ internal fun NboardImeService.loadRejectedCorrections() {
 }
 
 internal fun NboardImeService.saveRejectedCorrections() {
+    if (!isUserStorageUnlocked()) return
+    syncLearningResetGeneration()
     val json = JSONObject().apply {
         rejectedCorrections.forEach { (key, value) ->
             if (value > 0) {
@@ -212,6 +215,8 @@ internal fun NboardImeService.loadPredictionLearning() {
 }
 
 internal fun NboardImeService.savePredictionLearning(force: Boolean = false) {
+    if (!isUserStorageUnlocked()) return
+    syncLearningResetGeneration()
     if (!force && learningDirtyUpdates <= 0) {
         return
     }
@@ -247,6 +252,7 @@ internal fun NboardImeService.savePredictionLearning(force: Boolean = false) {
 }
 
 internal fun NboardImeService.learnPredictionFromContext(inputConnection: InputConnection) {
+    if (!allowsEditorLearning()) return
     val beforeCursor = inputConnection
         .getTextBeforeCursor(LEARNING_CONTEXT_WINDOW, 0)
         ?.toString()
@@ -274,6 +280,7 @@ internal fun NboardImeService.learnPredictionFromContext(inputConnection: InputC
 }
 
 internal fun NboardImeService.recordLearnedTransition(previous: String?, current: String, boost: Int) {
+    if (!allowsEditorLearning()) return
     val normalizedCurrent = normalizeWord(current)
     if (normalizedCurrent.length < 2) {
         return
@@ -290,6 +297,7 @@ internal fun NboardImeService.recordLearnedTransition(previous: String?, current
 }
 
 internal fun NboardImeService.recordLearnedTrigram(previous2: String?, previous1: String?, current: String, boost: Int) {
+    if (!allowsEditorLearning()) return
     val normalizedCurrent = normalizeWord(current)
     if (normalizedCurrent.length < 2) {
         return
@@ -311,6 +319,7 @@ internal fun NboardImeService.recordLearnedTrigram(previous2: String?, previous1
 }
 
 internal fun NboardImeService.incrementLearnedWord(word: String, delta: Int) {
+    if (!allowsEditorLearning()) return
     val normalized = normalizeWord(word)
     if (normalized.length < 2) {
         return
@@ -321,6 +330,7 @@ internal fun NboardImeService.incrementLearnedWord(word: String, delta: Int) {
 }
 
 internal fun NboardImeService.persistPredictionLearningIfNeeded() {
+    if (!allowsEditorLearning()) return
     trimLearnedPredictionsIfNeeded(force = false)
     if (learningDirtyUpdates >= LEARNING_SAVE_BATCH_SIZE) {
         savePredictionLearning(force = false)

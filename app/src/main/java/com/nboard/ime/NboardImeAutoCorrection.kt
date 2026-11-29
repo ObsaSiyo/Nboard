@@ -11,7 +11,7 @@ private val FRENCH_ELISION_PREFIXES = setOf('c', 'd', 'j', 'l', 'm', 'n', 's', '
 
 internal fun NboardImeService.commitWordPrediction(predictedWord: String) {
     val word = predictedWord.trim()
-    if (word.isBlank() || isAiMode || isClipboardOpen || isEmojiMode) {
+    if (word.isBlank() || isAiMode || isClipboardOpen || isEmojiMode || !allowsEditorPrediction()) {
         return
     }
 
@@ -44,6 +44,10 @@ internal fun NboardImeService.commitWordPrediction(predictedWord: String) {
 
 internal fun NboardImeService.tryRevertLastAutoCorrection(): Boolean {
     val correction = pendingAutoCorrection ?: return false
+    if (!allowsEditorCorrection()) {
+        pendingAutoCorrection = null
+        return false
+    }
     val inputConnection = currentInputConnection ?: return false
 
     val probeSize = correction.correctedWord.length + correction.committedSuffix.length + 8
@@ -154,7 +158,7 @@ internal fun NboardImeService.buildLexicon(words: Collection<String>): Lexicon {
 }
 
 internal fun NboardImeService.applyAutoCorrectionBeforeDelimiter(inputConnection: InputConnection): AutoCorrectionResult? {
-    if (keyboardLanguageMode == KeyboardLanguageMode.DISABLED) {
+    if (keyboardLanguageMode == KeyboardLanguageMode.DISABLED || !allowsEditorCorrection()) {
         return null
     }
     val beforeCursor = inputConnection.getTextBeforeCursor(AUTOCORRECT_CONTEXT_WINDOW, 0)?.toString().orEmpty()

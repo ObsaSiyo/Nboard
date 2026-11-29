@@ -28,15 +28,15 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:fontFamily="serif"
+                style="@style/TextAppearance.Nboard.Brand"
                 android:text="Nboard"
                 android:textColor="?android:attr/textColorPrimary"
                 android:textSize="26sp" />
 
             <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/koFiButton"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@android:color/transparent"
                 android:contentDescription="Open Ko-fi"
                 android:padding="7dp"
@@ -51,14 +51,24 @@
             android:layout_height="52dp"
             android:layout_marginTop="14dp"
             android:background="@drawable/bg_settings_card"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:hint="Test keyboard"
             android:inputType="text"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
             android:textColor="?android:attr/textColorPrimary"
             android:textColorHint="?android:attr/textColorHint"
-            android:textSize="15sp" />
+            android:textSize="14sp" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/typingFeaturesRow"
+            style="@style/Widget.Nboard.Action"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:padding="16dp"
+            android:text="Typing tools, shortcuts and privacy"
+            android:textAllCaps="false" />
 
         <LinearLayout
             android:id="@+id/uploadedLayoutNoticeCard"
@@ -87,21 +97,21 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
                 android:layout_weight="1"
-                android:fontFamily="@font/inter_variable"
+                android:fontFamily="@font/geist_variable"
                 android:lineSpacingExtra="1sp"
                 android:text="Custom layout active. Word prediction and autocorrect still use English/French only; only the layout changed."
                 android:textColor="?android:attr/textColorSecondary"
-                android:textSize="13sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:text="System"
             android:textColor="?android:attr/textColorPrimary"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -126,10 +136,10 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Make it default"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="17dp"
@@ -160,10 +170,10 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Replay onboarding"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="17dp"
@@ -178,10 +188,10 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:text="Language settings"
             android:textColor="?android:attr/textColorPrimary"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -206,20 +216,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Basic autocorrect"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/languageValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="French"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -250,10 +260,10 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Quick language profiles"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/languageProfilesValue"
@@ -261,12 +271,12 @@
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
                     android:ellipsize="end"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:maxWidth="175dp"
                     android:maxLines="2"
                     android:text="A / B"
                     android:textColor="?android:attr/textColorSecondary"
-                    android:textSize="13sp" />
+                    android:textSize="12sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -297,20 +307,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Layout packs"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/keyboardValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="AZERTY"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -326,7 +336,7 @@
                 android:alpha="0.2"
                 android:background="?android:attr/textColorPrimary" />
 
-            <!-- More layout here link -->
+            <!-- Browse layout packs -->
             <LinearLayout
                 android:id="@+id/moreLayoutsRow"
                 android:layout_width="match_parent"
@@ -342,10 +352,10 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
-                    android:text="More layout here"
+                    android:fontFamily="@font/geist_variable"
+                    android:text="Browse layouts"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="17dp"
@@ -376,19 +386,19 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Import layout pack"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="From file"
                     android:textColor="?android:attr/textColorSecondary"
-                    android:textSize="13sp" />
+                    android:textSize="12sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -419,20 +429,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Delete imported pack"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/deleteLayoutPackValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="None"
                     android:textColor="?android:attr/textColorSecondary"
-                    android:textSize="13sp" />
+                    android:textSize="12sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -448,10 +458,10 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:fontFamily="@font/inter_variable"
-            android:text="Typing option"
+            android:fontFamily="@font/geist_variable"
+            android:text="Typing options"
             android:textColor="?android:attr/textColorPrimary"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -476,20 +486,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Number row"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/numberRowSettingValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Disabled"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -520,20 +530,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Auto-space after punctuation"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/autoSpaceAfterPunctuationValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Enabled"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -564,20 +574,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Auto-capitalize after punctuation"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/autoCapitalizeAfterPunctuationValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Enabled"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -608,20 +618,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Return to letters after numbers"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/returnToLettersAfterNumberSpaceValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Enabled"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -642,10 +652,10 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="@font/inter_variable"
+                android:fontFamily="@font/geist_variable"
                 android:text="Beta features"
                 android:textColor="?android:attr/textColorPrimary"
-                android:textSize="13sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -653,7 +663,7 @@
                 android:layout_height="22dp"
                 android:layout_marginStart="8dp"
                 android:background="@drawable/bg_ai_quick_action"
-                android:fontFamily="@font/inter_variable"
+                android:fontFamily="@font/geist_variable"
                 android:gravity="center"
                 android:minWidth="40dp"
                 android:paddingStart="8dp"
@@ -685,20 +695,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Word prediction"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/wordPredictionValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Enabled"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -729,20 +739,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Swipe typing"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/swipeTypingValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Enabled"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -776,20 +786,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Showing the trail"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/swipeTrailValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Enabled"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -820,20 +830,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Voice input (hold send)"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/voiceInputValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Enabled"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -848,10 +858,10 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:text="Key settings"
             android:textColor="?android:attr/textColorPrimary"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -876,20 +886,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Key vibration"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/hapticModeValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="System"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -920,20 +930,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Left key modes"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/leftKeyModesValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="AI + Emoji"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -964,20 +974,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Right key modes"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/rightKeyModesValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Clipboard + Emoji"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -992,10 +1002,10 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:text="AI settings"
             android:textColor="?android:attr/textColorPrimary"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -1020,20 +1030,20 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:fontFamily="@font/inter_variable"
+                android:fontFamily="@font/geist_variable"
                 android:text="Choose provider"
                 android:textColor="?android:attr/textColorPrimary"
-                android:textSize="15sp" />
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/aiProviderValue"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
-                android:fontFamily="@font/inter_variable"
+                android:fontFamily="@font/geist_variable"
                 android:text="Gemini"
                 android:textColor="?android:attr/textColorPrimary"
-                android:textSize="15sp" />
+                android:textSize="14sp" />
 
             <ImageView
                 android:layout_width="16dp"
@@ -1065,20 +1075,20 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:fontFamily="@font/inter_variable"
+                android:fontFamily="@font/geist_variable"
                 android:text="Gemini model"
                 android:textColor="?android:attr/textColorPrimary"
-                android:textSize="15sp" />
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/geminiModelValue"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
-                android:fontFamily="@font/inter_variable"
+                android:fontFamily="@font/geist_variable"
                 android:text="Gemini 3.6 Flash"
                 android:textColor="?android:attr/textColorPrimary"
-                android:textSize="15sp" />
+                android:textSize="14sp" />
 
             <ImageView
                 android:layout_width="16dp"
@@ -1110,19 +1120,19 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:fontFamily="@font/inter_variable"
+                android:fontFamily="@font/geist_variable"
                 android:text="Provider configuration"
                 android:textColor="?android:attr/textColorPrimary"
-                android:textSize="15sp" />
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/statusText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="@font/inter_variable"
+                android:fontFamily="@font/geist_variable"
                 android:text="****************"
                 android:textColor="?android:attr/textColorPrimary"
-                android:textSize="15sp" />
+                android:textSize="14sp" />
         </LinearLayout>
         </LinearLayout>
 
@@ -1130,10 +1140,10 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:text="Theme settings"
             android:textColor="?android:attr/textColorPrimary"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -1158,20 +1168,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Theme"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/themeValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="System"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -1202,20 +1212,20 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Font"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/fontValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Inter"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="16dp"
@@ -1230,10 +1240,10 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:text="Licences"
             android:textColor="?android:attr/textColorPrimary"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -1258,10 +1268,10 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="Libraries"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="17dp"
@@ -1292,10 +1302,10 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:fontFamily="@font/inter_variable"
+                    android:fontFamily="@font/geist_variable"
                     android:text="App made by @MathieuDvv"
                     android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <ImageView
                     android:layout_width="17dp"

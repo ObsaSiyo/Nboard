@@ -19,20 +19,20 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:text="Profile A"
             android:textColor="?android:attr/textColorPrimary"
-            android:textSize="16sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/profileActiveBadge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:text="ACTIVE"
             android:textColor="?attr/colorSendBg"
-            android:textSize="11sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -57,10 +57,10 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:text="Name"
             android:textColor="?android:attr/textColorPrimary"
-            android:textSize="15sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/profileNameValue"
@@ -68,12 +68,12 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
             android:ellipsize="end"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:maxWidth="170dp"
             android:maxLines="1"
             android:text="Uses layout name"
             android:textColor="?android:attr/textColorSecondary"
-            android:textSize="13sp" />
+            android:textSize="12sp" />
 
         <ImageView
             android:layout_width="16dp"
@@ -104,10 +104,10 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:text="Layout"
             android:textColor="?android:attr/textColorPrimary"
-            android:textSize="15sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/profileLayoutValue"
@@ -115,12 +115,12 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
             android:ellipsize="end"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:maxWidth="150dp"
             android:maxLines="1"
             android:text="AZERTY"
             android:textColor="?android:attr/textColorSecondary"
-            android:textSize="13sp" />
+            android:textSize="12sp" />
 
         <ImageView
             android:layout_width="16dp"
@@ -151,20 +151,20 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:text="Autocorrect"
             android:textColor="?android:attr/textColorPrimary"
-            android:textSize="15sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/profileLanguageValue"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:text="French"
             android:textColor="?android:attr/textColorSecondary"
-            android:textSize="13sp" />
+            android:textSize="12sp" />
 
         <ImageView
             android:layout_width="16dp"
@@ -195,10 +195,10 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:text="Left special key"
             android:textColor="?android:attr/textColorPrimary"
-            android:textSize="15sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/profileLeftKeysValue"
@@ -206,12 +206,12 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
             android:ellipsize="end"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:maxWidth="145dp"
             android:maxLines="1"
             android:text="AI + Emoji"
             android:textColor="?android:attr/textColorSecondary"
-            android:textSize="13sp" />
+            android:textSize="12sp" />
 
         <ImageView
             android:layout_width="16dp"
@@ -242,10 +242,10 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:text="Right special key"
             android:textColor="?android:attr/textColorPrimary"
-            android:textSize="15sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/profileRightKeysValue"
@@ -253,12 +253,12 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
             android:ellipsize="end"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:maxWidth="145dp"
             android:maxLines="1"
             android:text="Clipboard + Emoji"
             android:textColor="?android:attr/textColorSecondary"
-            android:textSize="13sp" />
+            android:textSize="12sp" />
 
         <ImageView
             android:layout_width="16dp"

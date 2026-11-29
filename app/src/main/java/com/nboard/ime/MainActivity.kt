@@ -23,6 +23,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.nboard.ime.ai.isValidHttpsAiBaseUrl
 
 class MainActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
@@ -67,6 +68,7 @@ class MainActivity : AppCompatActivity() {
         applyThemePreference(themeMode)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        NboardUi.styleWindow(this)
 
         statusText = findViewById(R.id.statusText)
         languageValue = findViewById(R.id.languageValue)
@@ -122,6 +124,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindActions() {
+        findViewById<View>(R.id.typingFeaturesRow).setOnClickListener {
+            startActivity(Intent(this, TypingPreferencesActivity::class.java))
+        }
         findViewById<View>(R.id.makeDefaultRow).setOnClickListener {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
         }
@@ -530,9 +535,7 @@ class MainActivity : AppCompatActivity() {
                 val baseUrl = baseUrlInput.text?.toString().orEmpty().trim().trimEnd('/')
                 val model = modelInput.text?.toString().orEmpty().trim()
                 val apiKey = apiKeyInput.text?.toString().orEmpty().trim()
-                val validHttpsUrl = runCatching {
-                    Uri.parse(baseUrl).let { it.scheme == "https" && !it.host.isNullOrBlank() }
-                }.getOrDefault(false)
+                val validHttpsUrl = isValidHttpsAiBaseUrl(baseUrl)
                 if (!validHttpsUrl || model.isBlank() || apiKey.isBlank()) {
                     Toast.makeText(
                         this,
@@ -632,21 +635,23 @@ class MainActivity : AppCompatActivity() {
 
     private fun showThemeDialog() {
         val current = KeyboardModeSettings.loadThemeMode(this)
-        val options = arrayOf("System", "Light", "Dark", "AMOLED Black")
+        val options = arrayOf("System", "Wallpaper colours (Android 12+)", "Light", "Dark", "AMOLED Black")
         val selected = when (current) {
             AppThemeMode.SYSTEM -> 0
-            AppThemeMode.LIGHT -> 1
-            AppThemeMode.DARK -> 2
-            AppThemeMode.AMOLED -> 3
+            AppThemeMode.WALLPAPER -> 1
+            AppThemeMode.LIGHT -> 2
+            AppThemeMode.DARK -> 3
+            AppThemeMode.AMOLED -> 4
         }
 
         AlertDialog.Builder(this)
             .setTitle("Theme")
             .setSingleChoiceItems(options, selected) { dialog, which ->
                 val mode = when (which) {
-                    1 -> AppThemeMode.LIGHT
-                    2 -> AppThemeMode.DARK
-                    3 -> AppThemeMode.AMOLED
+                    1 -> AppThemeMode.WALLPAPER
+                    2 -> AppThemeMode.LIGHT
+                    3 -> AppThemeMode.DARK
+                    4 -> AppThemeMode.AMOLED
                     else -> AppThemeMode.SYSTEM
                 }
                 KeyboardModeSettings.saveThemeMode(this, mode)
@@ -782,15 +787,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showFontDialog() {
-        val current = KeyboardModeSettings.loadFontMode(this)
-        val options = arrayOf("Inter", "Roboto")
-        val selected = if (current == KeyboardFontMode.ROBOTO) 1 else 0
+        val modes = KeyboardFontMode.entries
+        val options = arrayOf("Geist", "Inter", "Roboto")
+        val selected = modes.indexOf(KeyboardModeSettings.loadFontMode(this))
 
         AlertDialog.Builder(this)
             .setTitle("Keyboard font")
             .setSingleChoiceItems(options, selected) { dialog, which ->
-                val mode = if (which == 1) KeyboardFontMode.ROBOTO else KeyboardFontMode.INTER
-                KeyboardModeSettings.saveFontMode(this, mode)
+                KeyboardModeSettings.saveFontMode(this, modes[which])
                 refreshValues()
                 dialog.dismiss()
             }
@@ -957,11 +961,13 @@ class MainActivity : AppCompatActivity() {
         rightKeyModesRow.alpha = if (isGboardLayout) 0.5f else 1f
         themeValue.text = when (KeyboardModeSettings.loadThemeMode(this)) {
             AppThemeMode.SYSTEM -> "System"
+            AppThemeMode.WALLPAPER -> "Wallpaper colours"
             AppThemeMode.LIGHT -> "Light"
             AppThemeMode.DARK -> "Dark"
             AppThemeMode.AMOLED -> "AMOLED Black"
         }
         fontValue.text = when (KeyboardModeSettings.loadFontMode(this)) {
+            KeyboardFontMode.GEIST -> "Geist"
             KeyboardFontMode.INTER -> "Inter"
             KeyboardFontMode.ROBOTO -> "Roboto"
         }
@@ -1037,7 +1043,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyThemePreference(mode: AppThemeMode) {
         val nightMode = when (mode) {
-            AppThemeMode.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            AppThemeMode.SYSTEM, AppThemeMode.WALLPAPER -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
             AppThemeMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
             AppThemeMode.DARK,
             AppThemeMode.AMOLED -> AppCompatDelegate.MODE_NIGHT_YES
@@ -1047,12 +1053,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun themeStyleFor(mode: AppThemeMode): Int {
-        return if (mode == AppThemeMode.AMOLED) {
-            R.style.Theme_Nboard_Amoled
-        } else {
-            R.style.Theme_Nboard
-        }
+    private fun themeStyleFor(mode: AppThemeMode): Int = when (mode) {
+        AppThemeMode.AMOLED -> R.style.Theme_Nboard_Amoled
+        AppThemeMode.WALLPAPER -> R.style.Theme_Nboard_Wallpaper
+        else -> R.style.Theme_Nboard
     }
 
     private fun openLink(url: String) {

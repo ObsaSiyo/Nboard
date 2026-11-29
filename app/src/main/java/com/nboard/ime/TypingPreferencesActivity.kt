@@ -1,0 +1,202 @@
+package com.nboard.ime
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.text.InputType
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import java.util.Locale
+
+class TypingPreferencesActivity : AppCompatActivity() {
+    private fun themeStyleFor(mode: AppThemeMode): Int = when (mode) {
+        AppThemeMode.AMOLED -> R.style.Theme_Nboard_Amoled
+        AppThemeMode.WALLPAPER -> R.style.Theme_Nboard_Wallpaper
+        else -> R.style.Theme_Nboard
+    }
+
+    private fun applyThemePreference(mode: AppThemeMode) {
+        val nightMode = when (mode) {
+            AppThemeMode.SYSTEM, AppThemeMode.WALLPAPER -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            AppThemeMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
+            AppThemeMode.DARK, AppThemeMode.AMOLED -> AppCompatDelegate.MODE_NIGHT_YES
+        }
+        if (AppCompatDelegate.getDefaultNightMode() != nightMode) {
+            AppCompatDelegate.setDefaultNightMode(nightMode)
+        }
+    }
+
+    private lateinit var rows: LinearLayout
+    private var features = TypingFeatures()
+    private lateinit var preferences: TypingPreferencesStore
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val themeMode = KeyboardFeatureComposition.theme(this)
+        setTheme(themeStyleFor(themeMode))
+        applyThemePreference(themeMode)
+        super.onCreate(savedInstanceState)
+        NboardUi.styleWindow(this)
+        preferences = KeyboardFeatureComposition.typingPreferences(this)
+        rows = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = (20 * resources.displayMetrics.density).toInt()
+            setPadding(padding, padding, padding, padding)
+        }
+        setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(rows) })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        features = preferences.load()
+        refresh()
+    }
+
+    private fun save(value: TypingFeatures) {
+        features = value
+        preferences.save(value)
+        refresh()
+    }
+
+    private fun refresh() {
+        rows.removeAllViews()
+        addButton("‹  Typing settings") { finish() }
+        toggle("Double-space period", features.doubleSpacePeriod) { save(features.copy(doubleSpacePeriod = it)) }
+        toggle("Smart punctuation", features.smartPunctuation) { save(features.copy(smartPunctuation = it)) }
+        toggle("Keyboard sounds", features.keyboardSounds) { save(features.copy(keyboardSounds = it)) }
+        toggle("Phrase suggestions", features.phraseSuggestions) { save(features.copy(phraseSuggestions = it)) }
+        toggle("On-device dictation", preferences.voiceEnabled()) { enabled ->
+            preferences.setVoiceEnabled(enabled)
+            if (enabled && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
+            }
+        }
+        addButton("One-handed keyboard: ${features.oneHandMode.name.lowercase().replaceFirstChar { it.titlecase() }}") {
+            val options = OneHandMode.entries
+            AlertDialog.Builder(this).setTitle("One-handed keyboard")
+                .setSingleChoiceItems(arrayOf("Center", "Left", "Right"), options.indexOf(features.oneHandMode)) { dialog, which ->
+                    save(features.copy(oneHandMode = options[which]))
+                    dialog.dismiss()
+                }.setNegativeButton("Cancel", null).show()
+        }
+        addButton("Dictation language: ${features.dictationLanguageTag}") { chooseDictationLanguage() }
+        rows.addView(NboardUi.label(this, "Text replacements", heading = true))
+        features.textReplacements.toSortedMap().forEach { (shortcut, phrase) ->
+            addButton("$shortcut  →  $phrase") { editReplacement(shortcut) }
+        }
+        addButton("Add text replacement") { editReplacement(null) }
+        addButton("Reset learned dictionary") {
+            AlertDialog.Builder(this).setTitle("Reset learned dictionary?")
+                .setMessage("This permanently removes learned words, predictions, and rejected corrections. Text replacements are kept.")
+                .setPositiveButton("Reset") { _, _ ->
+                    val saved = preferences.resetLearnedDictionary()
+                    Toast.makeText(this, if (saved) "Learned dictionary reset" else "Unable to reset learned dictionary", Toast.LENGTH_LONG).show()
+                }.setNegativeButton("Cancel", null).show()
+        }
+        rows.addView(NboardUi.label(this,
+            "Use Handwrite → Download model, or Voice model in the keyboard toolbar, to request language downloads. Handwriting and image recognition run locally using ML Kit, which collects SDK diagnostic and usage metadata; it does not upload the ink or image content."))
+    }
+
+    private fun toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+        rows.addView(NboardUi.toggle(this, label, checked, onChange),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    private fun addButton(label: String, action: () -> Unit) {
+        rows.addView(NboardUi.action(this, label, onClick = action).apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    private fun chooseDictationLanguage() {
+        val candidates = listOf(features.dictationLanguageTag, Locale.getDefault().toLanguageTag(),
+            "en-US", "en-GB", "fr-FR", "es-ES", "de-DE", "it-IT", "pt-BR", "ja-JP", "ko-KR", "zh-CN")
+            .distinct()
+        val choices = candidates + "Other language tag…"
+        AlertDialog.Builder(this).setTitle("Dictation language")
+            .setItems(choices.toTypedArray()) { _, index ->
+                if (index < candidates.size) save(features.copy(dictationLanguageTag = candidates[index]))
+                else {
+                    val input = EditText(this).apply {
+                        setText(features.dictationLanguageTag)
+                        setSelection(text.length)
+                        hint = "e.g. en-US"
+                        inputType = InputType.TYPE_CLASS_TEXT
+                    }
+                    val dialog = AlertDialog.Builder(this).setTitle("Language tag")
+                        .setView(input).setPositiveButton("Save", null)
+                        .setNegativeButton("Cancel", null).create()
+                    dialog.setOnShowListener {
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                            val tag = input.text.toString().trim()
+                            val locale = Locale.forLanguageTag(tag)
+                            if (locale.language.isBlank() || locale.language == "und" || tag.isBlank()) {
+                                input.error = "Enter a valid language tag"
+                            } else {
+                                save(features.copy(dictationLanguageTag = locale.toLanguageTag()))
+                                dialog.dismiss()
+                            }
+                        }
+                    }
+                    dialog.show()
+                }
+            }.show()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 41) {
+            preferences.setVoiceEnabled(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            refresh()
+        }
+    }
+
+    private fun editReplacement(existing: String?) {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, 0, pad, 0)
+        }
+        val shortcut = EditText(this).apply {
+            hint = "Shortcut (no spaces)"
+            setSingleLine(true)
+            setText(existing.orEmpty())
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
+        val phrase = EditText(this).apply {
+            hint = "Replacement phrase"
+            setText(existing?.let { features.textReplacements[it] }.orEmpty())
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        container.addView(shortcut)
+        container.addView(phrase)
+        val builder = AlertDialog.Builder(this).setTitle(if (existing == null) "Add replacement" else "Edit replacement")
+            .setView(container).setPositiveButton("Save", null).setNegativeButton("Cancel", null)
+        if (existing != null) builder.setNeutralButton("Delete") { _, _ ->
+            save(features.copy(textReplacements = features.textReplacements - existing))
+        }
+        val dialog = builder.create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val key = shortcut.text.toString().trim()
+                val value = phrase.text.toString().trim()
+                when (validateTextReplacement(key, value, existing, features.textReplacements)) {
+                    ReplacementValidation.INVALID_SHORTCUT -> shortcut.error = "Use a nonempty shortcut without spaces"
+                    ReplacementValidation.EMPTY_PHRASE -> phrase.error = "Enter replacement text"
+                    ReplacementValidation.DUPLICATE_SHORTCUT -> shortcut.error = "Shortcut already exists"
+                    ReplacementValidation.VALID -> {
+                        save(features.copy(textReplacements = (features.textReplacements - listOfNotNull(existing)) + (key to value)))
+                        dialog.dismiss()
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+}

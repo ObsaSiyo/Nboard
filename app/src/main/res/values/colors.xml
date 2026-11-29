@@ -1,25 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="keyboard_bg">#DCDCDC</color>
-    <color name="key_bg">#F4F4F4</color>
-    <color name="key_special_bg">#C8C8C8</color>
-    <color name="key_text">#1E1E1E</color>
-    <color name="space_text">#B8B8B8</color>
-    <color name="send_bg">#C8C8C8</color>
-    <color name="send_text">#1E1E1E</color>
-    <color name="ai_bg">#F7BE00</color>
-    <color name="ai_text">#1E1E1E</color>
-    <color name="ai_hint">#66321D</color>
-    <color name="ai_text_shine">#FFE082</color>
-    <color name="popup_shadow">#BABABA</color>
-    <color name="popup_selected_dark">#E3AE00</color>
+    <color name="keyboard_bg">#F3F3F3</color>
+    <color name="key_bg">#FFFFFF</color>
+    <color name="key_special_bg">#E2E2E2</color>
+    <color name="key_text">#171717</color>
+    <color name="space_text">#666666</color>
+    <color name="send_bg">#E2E2E2</color>
+    <color name="send_text">#171717</color>
+    <color name="ai_bg">#C52228</color>
+    <color name="ai_text">#FFFFFF</color>
+    <color name="ai_hint">#F7DCDD</color>
+    <color name="ai_text_shine">#FFFFFF</color>
+    <color name="popup_selected_dark">#A91D23</color>
+    <color name="action_disabled_text">#666666</color>
 
     <color name="amoled_keyboard_bg">#000000</color>
-    <color name="amoled_key_bg">#0A0A0A</color>
-    <color name="amoled_key_special_bg">#151515</color>
-    <color name="amoled_key_text">#FFFFFF</color>
-    <color name="amoled_space_text">#9A9A9A</color>
-    <color name="amoled_send_bg">#151515</color>
-    <color name="amoled_send_text">#FFFFFF</color>
-    <color name="amoled_popup_shadow">#000000</color>
+    <color name="amoled_key_bg">#111111</color>
+    <color name="amoled_key_special_bg">#242424</color>
+    <color name="amoled_key_text">#F5F5F5</color>
+    <color name="amoled_space_text">#B0B0B0</color>
+    <color name="amoled_send_bg">#242424</color>
+    <color name="amoled_send_text">#F5F5F5</color>
 </resources>

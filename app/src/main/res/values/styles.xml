@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="ThemeOverlay.Nboard.Action" parent="">
+        <item name="buttonStyle">@style/Widget.Nboard.Action</item>
+    </style>
+    <style name="ThemeOverlay.Nboard.Action.Primary">
+        <item name="buttonStyle">@style/Widget.Nboard.Action.Primary</item>
+    </style>
+    <style name="Widget.Nboard.Action" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:background">@drawable/nboard_action_background</item>
+        <item name="android:elevation">0dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:textColor">@color/nboard_action_text</item>
+        <item name="android:textSize">@dimen/design_system_type_action</item>
+        <item name="android:fontFamily">@font/geist_variable</item>
+        <item name="android:textStyle">normal</item>
+        <item name="textAllCaps">false</item>
+        <item name="android:minHeight">@dimen/design_system_target</item>
+        <item name="android:minWidth">@dimen/design_system_target</item>
+        <item name="android:paddingLeft">@dimen/design_system_gutter</item>
+        <item name="android:paddingRight">@dimen/design_system_gutter</item>
+        <item name="android:paddingTop">@dimen/design_system_action_padding_vertical</item>
+        <item name="android:paddingBottom">@dimen/design_system_action_padding_vertical</item>
+    </style>
+    <style name="Widget.Nboard.Action.Primary" parent="Widget.Nboard.Action">
+        <item name="android:background">@drawable/nboard_action_primary_background</item>
+        <item name="android:textColor">@color/nboard_action_primary_text</item>
+    </style>
+    <style name="TextAppearance.Nboard.Brand" parent="TextAppearance.AppCompat.Headline">
+        <item name="android:fontFamily">@font/dotgothic16_regular</item>
+        <item name="fontFamily">@font/dotgothic16_regular</item>
+        <item name="android:textColor">?attr/colorKeyText</item>
+    </style>
+    <style name="TextAppearance.Nboard.Label" parent="TextAppearance.AppCompat.Body1">
+        <item name="android:fontFamily">@font/geist_variable</item>
+        <item name="android:textColor">?attr/colorKeyText</item>
+        <item name="android:textSize">@dimen/design_system_type_body</item>
+    </style>
+    <style name="TextAppearance.Nboard.Label.Heading" parent="TextAppearance.Nboard.Label">
+        <item name="android:textSize">@dimen/design_system_type_heading</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>

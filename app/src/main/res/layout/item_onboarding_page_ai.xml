@@ -13,48 +13,48 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="0dp"
-        android:fontFamily="serif"
+        android:fontFamily="@font/geist_variable"
         android:text="Summarize this"
         android:textColor="?attr/colorKeyText"
-        android:textSize="20sp"
+        android:textSize="18sp"
         android:alpha="0.22" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:fontFamily="serif"
+        android:fontFamily="@font/geist_variable"
         android:text="Fix grammar"
         android:textColor="?attr/colorKeyText"
-        android:textSize="20sp"
+        android:textSize="18sp"
         android:alpha="0.22" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:fontFamily="serif"
+        android:fontFamily="@font/geist_variable"
         android:text="Expand"
         android:textColor="?attr/colorKeyText"
-        android:textSize="20sp"
+        android:textSize="18sp"
         android:alpha="0.22" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:fontFamily="serif"
+        android:fontFamily="@font/geist_variable"
         android:text="."
         android:textColor="?attr/colorKeyText"
-        android:textSize="20sp"
+        android:textSize="18sp"
         android:alpha="0.22" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="18dp"
-        android:fontFamily="serif"
+        android:fontFamily="@font/geist_variable"
         android:text="Prompt anything"
         android:textColor="@color/ai_bg"
-        android:textSize="20sp" />
+        android:textSize="18sp" />
 </LinearLayout>

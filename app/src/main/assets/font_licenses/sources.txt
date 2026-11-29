@@ -1,0 +1,4 @@
+Geist variable (Geist[wght].ttf): https://github.com/google/fonts/tree/main/ofl/geist
+Copyright 2024 The Geist Project Authors; SIL Open Font License 1.1 (geist_ofl.txt).
+DotGothic16 Regular (DotGothic16-Regular.ttf): https://github.com/google/fonts/tree/main/ofl/dotgothic16
+Copyright 2020 The DotGothic16 Project Authors; SIL Open Font License 1.1 (dotgothic16_ofl.txt).

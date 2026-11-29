@@ -1,9 +1,11 @@
 package com.nboard.ime
 
+import android.media.AudioManager
 import android.os.Build
 import android.os.VibrationEffect
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -15,19 +17,36 @@ import androidx.appcompat.widget.AppCompatButton
 import androidx.appcompat.widget.AppCompatImageButton
 import androidx.core.view.ViewCompat
 
+internal class IconPresentation(
+    val theme: android.content.Context,
+    val resource: Int,
+    val tint: Int
+)
+
 data class HapticEffectSpec(
     val durationMs: Long,
     val amplitude: Int
 )
 
-internal fun hapticEffectSpec(mode: HapticMode): HapticEffectSpec? {
-    return when (mode) {
-        HapticMode.LIGHT -> HapticEffectSpec(6L, 60)
-        HapticMode.MEDIUM -> HapticEffectSpec(10L, 120)
-        HapticMode.STRONG -> HapticEffectSpec(16L, 200)
-        HapticMode.OFF,
-        HapticMode.SYSTEM -> null
-    }
+private val lightHaptic = HapticEffectSpec(6L, 60)
+private val mediumHaptic = HapticEffectSpec(10L, 120)
+private val strongHaptic = HapticEffectSpec(16L, 200)
+private val lightVibration by lazy { VibrationEffect.createOneShot(lightHaptic.durationMs, lightHaptic.amplitude) }
+private val mediumVibration by lazy { VibrationEffect.createOneShot(mediumHaptic.durationMs, mediumHaptic.amplitude) }
+private val strongVibration by lazy { VibrationEffect.createOneShot(strongHaptic.durationMs, strongHaptic.amplitude) }
+
+internal fun hapticEffectSpec(mode: HapticMode): HapticEffectSpec? = when (mode) {
+    HapticMode.LIGHT -> lightHaptic
+    HapticMode.MEDIUM -> mediumHaptic
+    HapticMode.STRONG -> strongHaptic
+    HapticMode.OFF, HapticMode.SYSTEM -> null
+}
+
+private fun hapticVibration(mode: HapticMode): VibrationEffect? = when (mode) {
+    HapticMode.LIGHT -> lightVibration
+    HapticMode.MEDIUM -> mediumVibration
+    HapticMode.STRONG -> strongVibration
+    HapticMode.OFF, HapticMode.SYSTEM -> null
 }
 
 internal fun NboardImeService.bindPressAction(view: View, onTap: () -> Unit) {
@@ -35,108 +54,137 @@ internal fun NboardImeService.bindPressAction(view: View, onTap: () -> Unit) {
 }
 
 internal fun NboardImeService.configureSpacebarTouch() {
-    var lastRawX = 0f
-    var downRawX = 0f
-    var downRawY = 0f
-    var accumulatedDx = 0f
-    var movedCursor = false
-    var cursorDragEnabled = false
-    var cursorModeActive = false
+    var lastX = 0f
+    var lastY = 0f
+    var downX = 0f
+    var downY = 0f
+    var accumulatedX = 0f
+    var accumulatedY = 0f
+    var cursorMode = false
+    var selecting = false
+    var dragEnabled = false
+    var pointerId = 0
+    var session = 0L
     var baseAlpha = 1f
-    val stepPx = dp(SPACEBAR_CURSOR_STEP_DP).toFloat()
-    val deadzonePx = dp(SPACEBAR_CURSOR_DEADZONE_DP).toFloat()
+    var originalLabel: CharSequence = ""
+    var longPress: Runnable? = null
+    val stepX = dp(SPACEBAR_CURSOR_STEP_DP).toFloat()
+    val stepY = dp(24).toFloat()
+    val deadzone = dp(SPACEBAR_CURSOR_DEADZONE_DP).toFloat()
 
-    spaceButton.setOnTouchListener { touchedView, event ->
-        if (!touchedView.isEnabled) {
-            return@setOnTouchListener false
-        }
+    fun enterCursorMode() {
+        if (!dragEnabled || session != editorSessionId) return
+        stopVoiceInput(forceCancel = true)
+        cursorMode = true
+        spaceButton.text = if (selecting) "Select text" else "Move cursor"
+    }
 
+    fun release(view: View) {
+        longPress?.let(view::removeCallbacks)
+        longPress = null
+        view.isPressed = false
+        view.alpha = baseAlpha
+        KeyboardMotion.release(view)
+        spaceButton.text = originalLabel
+    }
+
+    spaceButton.contentDescription = "Space. Hold and drag to move cursor; add a second finger to select."
+    spaceButton.setOnClickListener { handleSpaceTap() }
+    spaceButton.setOnTouchListener { view, event ->
+        if (!view.isEnabled) return@setOnTouchListener false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                cursorDragEnabled = !isAiPromptInputActive() && !isEmojiSearchInputActive() && !isClipboardOpen
-                cursorModeActive = false
-                lastRawX = event.rawX
-                downRawX = event.rawX
-                downRawY = event.rawY
-                accumulatedDx = 0f
-                movedCursor = false
-                baseAlpha = touchedView.alpha
-
-                touchedView.isPressed = true
-                touchedView.alpha = (baseAlpha * KEY_PRESSED_ALPHA).coerceAtLeast(MIN_PRESSED_ALPHA)
-                touchedView.animate().cancel()
-                touchedView.animate()
-                    .scaleX(KEY_PRESS_SCALE)
-                    .scaleY(KEY_PRESS_SCALE)
-                    .setDuration(KEY_PRESS_ANIM_MS)
-                    .start()
-                performKeyHaptic(touchedView)
+                session = editorSessionId
+                pointerId = event.getPointerId(0)
+                dragEnabled = !isAiPromptInputActive() && !isEmojiSearchInputActive() && !isClipboardOpen
+                cursorMode = false
+                selecting = trackpadSelectionEnabled
+                downX = event.x
+                downY = event.y
+                lastX = downX
+                lastY = downY
+                accumulatedX = 0f
+                accumulatedY = 0f
+                originalLabel = spaceButton.text
+                baseAlpha = view.alpha
+                view.isPressed = true
+                view.alpha = (baseAlpha * KEY_PRESSED_ALPHA).coerceAtLeast(MIN_PRESSED_ALPHA)
+                KeyboardMotion.press(view)
+                performKeyHaptic(view)
+                longPress = Runnable { if (view.isPressed) enterCursorMode() }
+                view.postDelayed(longPress!!, ViewConfiguration.getLongPressTimeout().toLong())
                 true
             }
-
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (dragEnabled) {
+                    selecting = true
+                    enterCursorMode()
+                }
+                true
+            }
+            MotionEvent.ACTION_POINTER_UP -> {
+                if (event.getPointerId(event.actionIndex) == pointerId) {
+                    val remaining = if (event.actionIndex == 0) 1 else 0
+                    pointerId = event.getPointerId(remaining)
+                    lastX = event.getX(remaining)
+                    lastY = event.getY(remaining)
+                }
+                true
+            }
             MotionEvent.ACTION_MOVE -> {
-                if (cursorDragEnabled) {
-                    if (!cursorModeActive) {
-                        val totalDx = event.rawX - downRawX
-                        val totalDy = event.rawY - downRawY
-                        if (kotlin.math.abs(totalDx) >= deadzonePx &&
-                            kotlin.math.abs(totalDx) > kotlin.math.abs(totalDy)
-                        ) {
-                            cursorModeActive = true
-                            lastRawX = event.rawX
-                            accumulatedDx = 0f
+                val index = event.findPointerIndex(pointerId)
+                if (dragEnabled && session == editorSessionId && index >= 0) {
+                    val x = event.getX(index)
+                    val y = event.getY(index)
+                    if (!cursorMode && (kotlin.math.abs(x - downX) >= deadzone ||
+                            kotlin.math.abs(y - downY) >= deadzone)) enterCursorMode()
+                    if (cursorMode) {
+                        accumulatedX += x - lastX
+                        accumulatedY += y - lastY
+                        while (accumulatedX >= stepX) {
+                            sendTrackpadKey(KeyEvent.KEYCODE_DPAD_RIGHT, selecting)
+                            accumulatedX -= stepX
                         }
-                    } else {
-                        val dx = event.rawX - lastRawX
-                        lastRawX = event.rawX
-                        accumulatedDx += dx
-
-                        while (accumulatedDx >= stepPx) {
-                            moveCursorRight()
-                            accumulatedDx -= stepPx
-                            movedCursor = true
+                        while (accumulatedX <= -stepX) {
+                            sendTrackpadKey(KeyEvent.KEYCODE_DPAD_LEFT, selecting)
+                            accumulatedX += stepX
                         }
-                        while (accumulatedDx <= -stepPx) {
-                            moveCursorLeft()
-                            accumulatedDx += stepPx
-                            movedCursor = true
+                        while (accumulatedY >= stepY) {
+                            sendTrackpadKey(KeyEvent.KEYCODE_DPAD_DOWN, selecting)
+                            accumulatedY -= stepY
+                        }
+                        while (accumulatedY <= -stepY) {
+                            sendTrackpadKey(KeyEvent.KEYCODE_DPAD_UP, selecting)
+                            accumulatedY += stepY
                         }
                     }
+                    lastX = x
+                    lastY = y
                 }
                 true
             }
-
             MotionEvent.ACTION_UP -> {
-                touchedView.isPressed = false
-                touchedView.alpha = baseAlpha
-                touchedView.animate().cancel()
-                touchedView.animate()
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(KEY_RELEASE_ANIM_MS)
-                    .start()
-
-                if (!movedCursor) {
-                    handleSpaceTap()
-                }
+                release(view)
+                if (!cursorMode && session == editorSessionId) view.performClick()
                 true
             }
-
             MotionEvent.ACTION_CANCEL -> {
-                touchedView.isPressed = false
-                touchedView.alpha = baseAlpha
-                touchedView.animate().cancel()
-                touchedView.animate()
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(KEY_RELEASE_ANIM_MS)
-                    .start()
+                release(view)
                 true
             }
-
             else -> false
         }
     }
+}
+
+internal fun NboardImeService.sendTrackpadKey(keyCode: Int, selecting: Boolean) {
+    val connection = currentInputConnection ?: return
+    val metaState = if (selecting) KeyEvent.META_SHIFT_ON else 0
+    // TextView movement methods also consult the editor's held-key state.
+    if (selecting) connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT))
+    connection.sendKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, keyCode, 0, metaState))
+    connection.sendKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_UP, keyCode, 0, metaState))
+    if (selecting) connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT))
 }
 
 internal fun NboardImeService.handleSpaceTap() {
@@ -166,16 +214,17 @@ internal fun NboardImeService.handleSpaceTap() {
 
 
 internal fun NboardImeService.setIcon(button: ImageButton, drawableRes: Int, tintColorRes: Int) {
+    val resolvedTint = if (drawableRes == R.drawable.ic_ai_custom) R.color.ai_text else tintColorRes
+    val previous = iconPresentations[button]
+    if (previous != null && previous.theme === keyboardUiContext && previous.resource == drawableRes &&
+        previous.tint == resolvedTint
+    ) return
     val drawable = uiDrawable(drawableRes)?.mutate() ?: return
-    val resolvedTint = if (drawableRes == R.drawable.ic_ai_custom) {
-        R.color.ai_text
-    } else {
-        tintColorRes
-    }
     drawable.setTint(uiColor(resolvedTint))
     button.setImageDrawable(drawable)
     button.scaleType = ImageView.ScaleType.CENTER_INSIDE
     button.setPadding(dp(8), dp(8), dp(8), dp(8))
+    iconPresentations[button] = IconPresentation(keyboardUiContext, drawableRes, resolvedTint)
 }
 
 internal fun NboardImeService.configureKeyTouch(
@@ -216,12 +265,7 @@ internal fun NboardImeService.configureKeyTouch(
 
                 touchedView.isPressed = true
                 touchedView.alpha = (baseAlpha * KEY_PRESSED_ALPHA).coerceAtLeast(MIN_PRESSED_ALPHA)
-                touchedView.animate().cancel()
-                touchedView.animate()
-                    .scaleX(KEY_PRESS_SCALE)
-                    .scaleY(KEY_PRESS_SCALE)
-                    .setDuration(KEY_PRESS_ANIM_MS)
-                    .start()
+                KeyboardMotion.press(touchedView)
                 performKeyHaptic(touchedView)
 
                 if (repeatOnHold) {
@@ -283,12 +327,7 @@ internal fun NboardImeService.configureKeyTouch(
             MotionEvent.ACTION_UP -> {
                 touchedView.isPressed = false
                 touchedView.alpha = baseAlpha
-                touchedView.animate().cancel()
-                touchedView.animate()
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(KEY_RELEASE_ANIM_MS)
-                    .start()
+                KeyboardMotion.release(touchedView)
 
                 repeatRunnable?.let { touchedView.removeCallbacks(it) }
                 repeatRunnable = null
@@ -324,12 +363,7 @@ internal fun NboardImeService.configureKeyTouch(
             MotionEvent.ACTION_CANCEL -> {
                 touchedView.isPressed = false
                 touchedView.alpha = baseAlpha
-                touchedView.animate().cancel()
-                touchedView.animate()
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(KEY_RELEASE_ANIM_MS)
-                    .start()
+                KeyboardMotion.release(touchedView)
 
                 repeatRunnable?.let { touchedView.removeCallbacks(it) }
                 repeatRunnable = null
@@ -358,6 +392,9 @@ internal fun NboardImeService.configureKeyTouch(
 }
 
 internal fun NboardImeService.performKeyHaptic(view: View) {
+    if (typingFeatures.keyboardSounds) {
+        audioManager?.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
+    }
     when (hapticMode) {
         HapticMode.OFF -> return
         HapticMode.SYSTEM -> {
@@ -367,13 +404,10 @@ internal fun NboardImeService.performKeyHaptic(view: View) {
         else -> Unit
     }
 
-    val effect = hapticEffectSpec(hapticMode) ?: return
     try {
         val deviceVibrator = vibrator
         if (deviceVibrator?.hasVibrator() == true) {
-            deviceVibrator.vibrate(
-                VibrationEffect.createOneShot(effect.durationMs, effect.amplitude)
-            )
+            hapticVibration(hapticMode)?.let(deviceVibrator::vibrate)
         }
     } catch (_: Exception) {
         // Keep typing responsive.
@@ -394,15 +428,17 @@ internal fun NboardImeService.addSpecialKey(
     swipeToken: String? = null,
     tapOnDown: Boolean = true,
     keyHeightDp: Int = KEY_HEIGHT_DP,
-    useSerifTypeface: Boolean = false,
     isLast: Boolean,
     onTap: () -> Unit
 ): View {
+    val accentBackground = backgroundRes == R.drawable.bg_ai_button ||
+        backgroundRes == R.drawable.bg_mode_ai_selected ||
+        backgroundRes == R.drawable.bg_popup_option_selected
     val keyView: View = if (iconRes != null) {
         AppCompatImageButton(this).apply {
             background = uiDrawable(backgroundRes)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
-            setIcon(this, iconRes, iconTintRes)
+            setIcon(this, iconRes, if (accentBackground) R.color.ai_text else iconTintRes)
             applyReducedKeyIconOffset(this, backgroundRes == R.drawable.bg_mode_special_selected)
             rotation = iconRotation
             flattenView(this)
@@ -411,12 +447,8 @@ internal fun NboardImeService.addSpecialKey(
         AppCompatButton(this).apply {
             text = label.orEmpty()
             textSize = textSizeSp
-            if (useSerifTypeface) {
-                applySerifTypeface(this)
-            } else {
-                applyInterTypeface(this)
-            }
-            setTextColor(uiColor(R.color.key_text))
+            applyInterTypeface(this)
+            setTextColor(uiColor(if (accentBackground) R.color.ai_text else R.color.key_text))
             background = uiDrawable(backgroundRes)
             setAllCaps(false)
             gravity = Gravity.CENTER

@@ -1,7 +1,6 @@
 package com.nboard.ime
 
 import android.Manifest
-import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -12,86 +11,26 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.util.Log
 import androidx.core.content.ContextCompat
-import androidx.core.view.isVisible
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-internal fun NboardImeService.syncVoiceInputGlowAnimation() {
-        stopVoiceInputGlowAnimation()
-        syncVoiceActionPulseAnimation()
-    }
-
-internal fun NboardImeService.syncVoiceActionPulseAnimation() {
-    if (!isActionButtonInitialized()) {
-            return
-        }
-        val shouldPulse = isVoiceListening || isVoiceStopping
-        if (!shouldPulse) {
-            stopVoiceActionPulseAnimation()
-            return
-        }
-        startVoiceActionPulseAnimation(stopping = isVoiceStopping)
-    }
-
-internal fun NboardImeService.startVoiceActionPulseAnimation(stopping: Boolean) {
-        if (voiceActionPulseAnimator != null && voiceActionPulseForStopping == stopping) {
-            return
-        }
-        stopVoiceActionPulseAnimation()
-        voiceActionPulseForStopping = stopping
-        val minScale = if (stopping) 1.01f else 1.03f
-        val maxScale = if (stopping) 1.06f else 1.1f
-        val minAlpha = if (stopping) 0.92f else 0.96f
-        voiceActionPulseAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = if (stopping) 720L else 560L
-            repeatCount = ValueAnimator.INFINITE
-            repeatMode = ValueAnimator.REVERSE
-            addUpdateListener { animator ->
-                val progress = animator.animatedValue as Float
-                val scale = minScale + ((maxScale - minScale) * progress)
-                actionButton.scaleX = scale
-                actionButton.scaleY = scale
-                actionButton.alpha = minAlpha + ((1f - minAlpha) * progress)
-            }
-            start()
-        }
-    }
-
-internal fun NboardImeService.stopVoiceActionPulseAnimation() {
-        voiceActionPulseAnimator?.cancel()
-        voiceActionPulseAnimator = null
-    if (isActionButtonInitialized()) {
-            actionButton.scaleX = 1f
-            actionButton.scaleY = 1f
-            actionButton.alpha = 1f
-        }
-    }
-
-internal fun NboardImeService.stopVoiceInputGlowAnimation() {
-        voiceGlowAnimator?.cancel()
-        voiceGlowAnimator = null
-    if (isVoiceInputGlowInitialized()) {
-            voiceInputGlow.isVisible = false
-            voiceInputGlow.alpha = 0f
-        }
-    }
-
-internal fun NboardImeService.refreshVoiceUiState() {
-    if (isActionButtonInitialized()) {
-            refreshUi()
-        } else {
-            syncVoiceInputGlowAnimation()
-        }
-    }
 
 internal fun NboardImeService.startVoiceInput() {
-        if (isVoiceListening || isVoiceStopping || !isVoiceInputLongPressAvailable()) {
+        if (!voiceInputEnabled) {
+            toast("Enable Voice recognition in Nboard settings")
             return
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            toast("Voice input is not available on this device")
+        if (isVoiceListening || isVoiceStopping) return
+        if (!isVoiceInputLongPressAvailable()) {
+            toast("Dictation is unavailable in this field or keyboard mode")
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+        ) {
+            toast("On-device dictation is unavailable on this device (Android 12 or later required)")
             return
         }
         if (!hasRecordAudioPermission()) {
@@ -110,13 +49,32 @@ internal fun NboardImeService.startVoiceInput() {
         runCatching {
             recognizer.startListening(buildVoiceRecognizerIntent())
         }.onFailure {
-            Log.w(TAG, "Failed to start voice input", it)
+            Log.w(TAG, "Failed to start on-device dictation", it)
             voiceShouldAutoRestart = false
             isVoiceListening = false
             isVoiceStopping = false
             refreshVoiceUiState()
+            toast("On-device dictation could not start; install speech language support in system settings")
         }
     }
+
+internal fun NboardImeService.requestOfflineVoiceModelDownload() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+    ) {
+        toast("Android 13 or later with on-device speech recognition is required to request a voice model")
+        return
+    }
+    val recognizer = ensureVoiceRecognizer() ?: return
+    runCatching {
+        recognizer.triggerModelDownload(buildVoiceRecognizerIntent())
+    }.onSuccess {
+        toast("Voice model download requested from Android; availability depends on system speech services")
+    }.onFailure {
+        Log.w(TAG, "Failed to request offline voice model", it)
+        toast("Android could not request the offline voice model")
+    }
+}
 
 internal fun NboardImeService.stopVoiceInput(forceCancel: Boolean) {
         val recognizer = activeVoiceRecognizer
@@ -145,11 +103,7 @@ internal fun NboardImeService.stopVoiceInput(forceCancel: Boolean) {
         }
 
         if (recognizer == null) {
-            if (voiceLastTranscript.isNotBlank()) {
-                commitVoiceTranscript(voiceLastTranscript, isFinal = true)
-            } else {
-                finalizeVoiceComposition()
-            }
+            finalizeVoiceComposition()
             isVoiceListening = false
             isVoiceStopping = false
             resetVoiceTranscriptState()
@@ -186,11 +140,7 @@ internal fun NboardImeService.scheduleVoiceFinalizeFallback() {
             if (!isVoiceStopping) {
                 return@launch
             }
-            if (voiceLastTranscript.isNotBlank()) {
-                commitVoiceTranscript(voiceLastTranscript, isFinal = true)
-            } else {
-                finalizeVoiceComposition()
-            }
+            finalizeVoiceComposition()
             isVoiceListening = false
             isVoiceStopping = false
             voiceShouldAutoRestart = false
@@ -202,14 +152,13 @@ internal fun NboardImeService.scheduleVoiceFinalizeFallback() {
 internal fun NboardImeService.ensureVoiceRecognizer(): SpeechRecognizer? {
         activeVoiceRecognizer?.let { return it }
         return runCatching {
-            val recognizer = if (
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
             ) {
-                SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
-            } else {
-                SpeechRecognizer.createSpeechRecognizer(this)
+                return null
             }
+            val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+            val ownerSession = editorSessionId
 
             recognizer.also {
                 recognizer.setRecognitionListener(object : RecognitionListener {
@@ -222,7 +171,9 @@ internal fun NboardImeService.ensureVoiceRecognizer(): SpeechRecognizer? {
 
                     override fun onPartialResults(partialResults: Bundle?) {
                         serviceScope.launch(Dispatchers.Main.immediate) {
-                            if (!isVoiceListening && !isVoiceStopping) {
+                            if (recognizer !== activeVoiceRecognizer || ownerSession != editorSessionId ||
+                                (!isVoiceListening && !isVoiceStopping) || !allowsEditorSwipeAndVoice()
+                            ) {
                                 return@launch
                             }
                             val transcript = extractVoiceTranscript(partialResults)
@@ -235,12 +186,13 @@ internal fun NboardImeService.ensureVoiceRecognizer(): SpeechRecognizer? {
 
                     override fun onResults(results: Bundle?) {
                         serviceScope.launch(Dispatchers.Main.immediate) {
+                            if (recognizer !== activeVoiceRecognizer || ownerSession != editorSessionId ||
+                                (!isVoiceListening && !isVoiceStopping) || !allowsEditorSwipeAndVoice()
+                            ) return@launch
                             cancelVoiceStopJobs()
                             val transcript = extractVoiceTranscript(results)
                             if (transcript.isNotBlank()) {
                                 commitVoiceTranscript(transcript, isFinal = true)
-                            } else if (voiceLastTranscript.isNotBlank()) {
-                                commitVoiceTranscript(voiceLastTranscript, isFinal = true)
                             } else {
                                 finalizeVoiceComposition()
                             }
@@ -261,7 +213,23 @@ internal fun NboardImeService.ensureVoiceRecognizer(): SpeechRecognizer? {
 
                     override fun onError(error: Int) {
                         serviceScope.launch(Dispatchers.Main.immediate) {
-                            cancelVoiceStopJobs()
+                            if (recognizer !== activeVoiceRecognizer || ownerSession != editorSessionId ||
+                                (!isVoiceListening && !isVoiceStopping) || !allowsEditorSwipeAndVoice()
+                            ) return@launch
+                            if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                                error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ||
+                                error == SpeechRecognizer.ERROR_CLIENT ||
+                                error == SpeechRecognizer.ERROR_SERVER) {
+                                Log.w(TAG, "On-device dictation unavailable: $error")
+                                voiceShouldAutoRestart = false
+                                isVoiceListening = false
+                                isVoiceStopping = false
+                                finalizeVoiceComposition()
+                                resetVoiceTranscriptState()
+                                refreshVoiceUiState()
+                                toast("On-device speech language unavailable; install it in Android speech settings")
+                                return@launch
+                            }
                             if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                                 Log.w(TAG, "Voice input permission denied by recognizer")
                                 voiceShouldAutoRestart = false
@@ -275,11 +243,7 @@ internal fun NboardImeService.ensureVoiceRecognizer(): SpeechRecognizer? {
                             }
                             val canRestart = isVoiceListening && voiceShouldAutoRestart && !isVoiceStopping
                             if (!canRestart) {
-                                if (voiceLastTranscript.isNotBlank()) {
-                                    commitVoiceTranscript(voiceLastTranscript, isFinal = true)
-                                } else {
-                                    finalizeVoiceComposition()
-                                }
+                                finalizeVoiceComposition()
                                 voiceShouldAutoRestart = false
                                 isVoiceListening = false
                                 isVoiceStopping = false
@@ -305,12 +269,15 @@ internal fun NboardImeService.ensureVoiceRecognizer(): SpeechRecognizer? {
     }
 
 internal fun NboardImeService.restartVoiceListening() {
+        val session = editorSessionId
+        val owner = activeVoiceRecognizer ?: return
         serviceScope.launch(Dispatchers.Main) {
             delay(VOICE_RESTART_DELAY_MS)
-            if (!isVoiceListening || !voiceShouldAutoRestart || isVoiceStopping) {
+            if (session != editorSessionId || owner !== activeVoiceRecognizer ||
+                !isVoiceListening || !voiceShouldAutoRestart || isVoiceStopping) {
                 return@launch
             }
-            val recognizer = activeVoiceRecognizer ?: return@launch
+            val recognizer = owner
             runCatching {
                 recognizer.startListening(buildVoiceRecognizerIntent())
             }.onFailure {
@@ -332,11 +299,7 @@ internal fun NboardImeService.destroyVoiceRecognizer() {
     }
 
 internal fun NboardImeService.buildVoiceRecognizerIntent(): Intent {
-        val languageTag = when (keyboardLanguageMode) {
-            KeyboardLanguageMode.FRENCH -> "fr-FR"
-            KeyboardLanguageMode.ENGLISH -> "en-US"
-            else -> Locale.getDefault().toLanguageTag()
-        }
+        val languageTag = typingFeatures.dictationLanguageTag.ifBlank { Locale.getDefault().toLanguageTag() }
         return Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
@@ -344,6 +307,9 @@ internal fun NboardImeService.buildVoiceRecognizerIntent(): Intent {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_LATENCY)
+            }
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1600L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 950L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 0L)
@@ -365,6 +331,7 @@ internal fun NboardImeService.commitVoiceTranscript(transcript: String, isFinal:
             }
             return
         }
+        if (!allowsEditorSwipeAndVoice()) return
         val normalized = transcript.trim()
         if (normalized.isBlank()) {
             if (isFinal) {
@@ -375,8 +342,26 @@ internal fun NboardImeService.commitVoiceTranscript(transcript: String, isFinal:
         if (normalized == voiceLastTranscript && !isFinal) {
             return
         }
+        // Keep partial recognition out of the editor: a later final editing command must
+        // not overwrite selected text merely because its partial result looked like prose.
+        if (!isFinal) {
+            voiceLastTranscript = normalized
+            renderVoiceTranscriptPreview(normalized)
+            return
+        }
         val inputConnection = currentInputConnection ?: return
-        val composingText = voiceLeadingPrefix + normalized
+        val result = DictationCommands.parse(
+            normalized, typingFeatures.dictationLanguageTag, final = true,
+            allowCommands = allowsEditorSwipeAndVoice() && allowsEditorPrediction() && allowsEditorLearning()
+        )
+        if (result !is DictationResult.Text) {
+            handleDictationCommand(result)
+            voiceLastTranscript = ""
+            renderPhraseSuggestion()
+            return
+        }
+        val text = result.value
+        val composingText = voiceLeadingPrefix + text
         if (composingText.isNotEmpty()) {
             inputConnection.setComposingText(composingText, 1)
             voiceHasActiveComposition = true
@@ -389,6 +374,56 @@ internal fun NboardImeService.commitVoiceTranscript(transcript: String, isFinal:
         pendingAutoCorrection = null
         refreshAutoShiftFromContextAndRerender()
     }
+
+internal fun NboardImeService.handleDictationCommand(command: DictationResult) {
+    if (!allowsEditorSwipeAndVoice() || !allowsEditorPrediction() || !allowsEditorLearning()) return
+    val connection = currentInputConnection ?: return
+    if (command !is DictationResult.Stop && !connection.getSelectedText(0).isNullOrEmpty()) {
+        toast("Clear the selection before using a spoken editing command")
+        return
+    }
+    when (command) {
+        is DictationResult.Select, is DictationResult.Delete -> {
+            val phrase = when (command) {
+                is DictationResult.Select -> command.phrase
+                is DictationResult.Delete -> command.phrase
+                else -> return
+            }
+            val before = connection.getTextBeforeCursor(2048, 0)?.toString().orEmpty()
+            val length = DictationCommands.suffixToEdit(before, phrase)
+            if (length == null) {
+                toast("Phrase not immediately before cursor; no edit made")
+                return
+            }
+            if (command is DictationResult.Delete) {
+                if (!connection.deleteSurroundingText(length, 0)) toast("Editor did not delete the phrase")
+            } else {
+                val extracted = connection.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+                val caret = extracted?.let { it.startOffset + it.selectionStart } ?: -1
+                if (caret < length || extracted == null || extracted.selectionEnd != extracted.selectionStart ||
+                    !connection.setSelection(caret - length, caret)
+                ) toast("Editor does not support selecting this phrase")
+            }
+        }
+        DictationResult.DeleteLastWord -> {
+            val before = connection.getTextBeforeCursor(2048, 0)?.toString().orEmpty()
+            val length = DictationCommands.lastWordLength(before)
+            if (length == null || !connection.deleteSurroundingText(length, 0)) {
+                toast("No last word to delete, or editor refused the edit")
+            }
+        }
+        DictationResult.Undo, DictationResult.Redo -> {
+            val action = if (command == DictationResult.Undo) android.R.id.undo else android.R.id.redo
+            if (!connection.performContextMenuAction(action)) {
+                toast("This app does not support ${if (command == DictationResult.Undo) "undo" else "redo"}")
+            }
+        }
+        DictationResult.Stop -> stopVoiceInput(forceCancel = true)
+        is DictationResult.Text -> Unit
+    }
+    pendingAutoCorrection = null
+    refreshAutoShiftFromContextAndRerender()
+}
 
 internal fun NboardImeService.finalizeVoiceComposition() {
         if (!voiceHasActiveComposition) {

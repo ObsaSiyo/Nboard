@@ -3,6 +3,7 @@ package com.nboard.ime
 import android.content.Context
 import android.net.Uri
 import java.io.File
+import java.io.IOException
 import java.io.StringReader
 import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
@@ -165,21 +166,34 @@ object LayoutPackManager {
             throw LayoutPackParseException("Pack id '${parsed.id}' is reserved by a built-in pack")
         }
 
-        val dir = importDirectory(context)
-        if (!dir.exists()) {
-            dir.mkdirs()
+        installImportedPack(importDirectory(context), parsed, xml)
+        return parsed
+    }
+
+    internal fun installImportedPack(
+        dir: File,
+        pack: LayoutPack,
+        xml: String,
+        writeTemporary: (File, String) -> Unit = { file, content -> file.writeText(content) }
+    ) {
+        if (!dir.exists() && !dir.mkdirs()) {
+            throw IOException("Could not create layout pack directory")
         }
-
-        deleteImportedPackFilesById(context, parsed.id)
-
-        val safeId = parsed.id
+        val safeId = pack.id
             .lowercase(Locale.US)
             .replace(Regex("[^a-z0-9._-]"), "_")
             .ifBlank { "layout_pack" }
-        val target = File(dir, "${safeId}_${System.currentTimeMillis()}.xml")
-        target.writeText(xml)
-
-        return parsed
+        val temporary = File.createTempFile("layout_pack_", ".tmp", dir)
+        val target = File(dir, "${safeId}_${System.nanoTime()}.xml")
+        try {
+            writeTemporary(temporary, xml)
+            if (target.exists() || !temporary.renameTo(target)) {
+                throw IOException("Could not install layout pack")
+            }
+        } finally {
+            temporary.delete()
+        }
+        deleteImportedPackFilesById(dir, pack.id, excluding = target)
     }
 
     fun deleteImportedPack(context: Context, packId: String): Boolean {
@@ -225,8 +239,10 @@ object LayoutPackManager {
         }
     }
 
-    private fun deleteImportedPackFilesById(context: Context, packId: String): Boolean {
-        val dir = importDirectory(context)
+    private fun deleteImportedPackFilesById(context: Context, packId: String): Boolean =
+        deleteImportedPackFilesById(importDirectory(context), packId)
+
+    private fun deleteImportedPackFilesById(dir: File, packId: String, excluding: File? = null): Boolean {
         if (!dir.exists() || !dir.isDirectory) {
             return false
         }
@@ -234,6 +250,9 @@ object LayoutPackManager {
         var removed = false
         val files = dir.listFiles { file -> file.isFile && file.extension.lowercase(Locale.US) == "xml" }.orEmpty()
         files.forEach { file ->
+            if (file == excluding) {
+                return@forEach
+            }
             val parsedId = runCatching {
                 parseLayoutPackXml(file.readText(), LayoutPackSource.IMPORTED).id
             }.getOrNull()

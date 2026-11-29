@@ -32,6 +32,7 @@ class SwipeTrailView @JvmOverloads constructor(
     }
     private val path = Path()
     private val density = resources.displayMetrics.density
+    private val accent = NboardUi.color(context, R.attr.colorActionPrimaryBg)
 
     init {
         visibility = INVISIBLE
@@ -72,9 +73,14 @@ class SwipeTrailView @JvmOverloads constructor(
             return
         }
         animate().cancel()
+        if (!KeyboardMotion.animationsEnabled()) {
+            clearNow()
+            return
+        }
         animate()
             .alpha(0f)
-            .setDuration(FADE_OUT_DURATION_MS)
+            .setInterpolator(KeyboardMotion.easing)
+            .setDuration(KeyboardMotion.SWIPE_TRAIL_EXIT_MS)
             .withEndAction { clearNow() }
             .start()
     }
@@ -98,22 +104,28 @@ class SwipeTrailView @JvmOverloads constructor(
             return
         }
 
-        val newestAge = (now - points.last().timestampMs).coerceAtLeast(0L)
-        val life = (1f - newestAge.toFloat() / TRAIL_WINDOW_MS).coerceIn(0f, 1f)
+        val newestAge = now - points.last().timestampMs
+        val life = if (KeyboardMotion.animationsEnabled()) {
+            (1f - newestAge.toFloat() / TRAIL_WINDOW_MS).coerceIn(0f, 1f)
+        } else {
+            1f
+        }
         if (life <= 0f) {
             clearNow()
             return
         }
 
         rebuildSmoothPath(points)
-        glowPaint.color = Color.argb((life * 90f).toInt().coerceIn(18, 90), 247, 190, 0)
+        glowPaint.color = Color.argb((life * 90f).toInt().coerceIn(18, 90),
+            Color.red(accent), Color.green(accent), Color.blue(accent))
         glowPaint.strokeWidth = dp(9f)
-        corePaint.color = Color.argb((life * 205f).toInt().coerceIn(28, 205), 247, 190, 0)
+        corePaint.color = Color.argb((life * 205f).toInt().coerceIn(28, 205),
+            Color.red(accent), Color.green(accent), Color.blue(accent))
         corePaint.strokeWidth = dp(5f)
         canvas.drawPath(path, glowPaint)
         canvas.drawPath(path, corePaint)
 
-        if (points.isNotEmpty()) {
+        if (KeyboardMotion.animationsEnabled() && points.isNotEmpty()) {
             postInvalidateOnAnimation()
         }
     }
@@ -156,6 +168,5 @@ class SwipeTrailView @JvmOverloads constructor(
     companion object {
         private const val MAX_POINTS = 140
         private const val TRAIL_WINDOW_MS = 280L
-        private const val FADE_OUT_DURATION_MS = 170L
     }
 }

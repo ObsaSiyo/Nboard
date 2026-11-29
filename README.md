@@ -57,15 +57,20 @@ If you want additional features, fork it! It's open source (AGPL-3.0) for exactl
 - Long-press variants for letters and punctuation (`!`, `?`, `;`, accents)
 - Gboard punctuation row improvements (`','`, `'.'`, and `'`) with adaptive left punctuation key (`/` in URL fields, `@` in email fields)
 - Optional number row toggle in settings
-- Spacebar cursor swipe
+- Spacebar trackpad: hold and drag in two dimensions; add a second finger on Space to select
+- Left/right one-handed layouts, editing controls, and optional key sounds
+- Text replacements, double-space periods, smart punctuation, and learned-dictionary reset
+- Local phrase completions learned from repeated typing (not a generative model)
+- Downloadable multilingual handwriting, local photo text scanning, and imported image stickers
 - Configurable key haptics (`Off`, `System`, `Light`, `Medium`, `Strong`) and press animations
 - Two quick language profiles with custom names, a dedicated configuration page, per-profile special keys, and a configurable language-switch key
 - Clipboard history with pin/delete + recent chip for text/images
 - Emoji browser + search mode
+- Inline credential suggestions from your selected password manager on Android 11+, without storing passwords in Nboard
 - AI tools through Gemini, Anthropic, or preset/custom OpenAI-compatible providers (Summarize, Fix Grammar, Expand, free prompt with selected-text context support, language preserved by default)
 - Contextual action icon based on input field type
 - Theme options: `System`, `Light`, `Dark`, `AMOLED Black`
-- Font options: `Inter` / `Roboto`
+- Font options: `Geist` (default), `Inter`, `Roboto`; Geist and the display-only DotGothic16 use the SIL Open Font License 1.1 (license notices and source links in `app/src/main/assets/font_licenses/`).
 - Configurable side mode keys (AI / Clipboard / Emoji / Language / Apostrophe) on classic layouts
 - Language and apostrophe actions for configurable side keys
 - Gboard tool key behavior with press-and-hold quick access for AI / Clipboard / Emoji / Language / Apostrophe
@@ -73,10 +78,40 @@ If you want additional features, fork it! It's open source (AGPL-3.0) for exactl
 ## Beta Features
 
 - Swipe Typing *(experimental)*
-- Voice recognition (hold send) *(experimental)*
+- On-device dictation with English/French punctuation and spoken editing commands; Android 12+ and an installed system speech model required *(experimental)*
 - Word prediction *(experimental)*
 
 These features are currently in beta and may have occasional issues.
+
+## Local typing tools
+
+Open **Typing tools, shortcuts and privacy** in Nboard settings for text replacements, typing assists, sound, one-handed layout, dictation language, and dictionary reset.
+
+Tap **Tools** in the keyboard's compact icon row to open the labeled tools grid. **Edit**, **Translate**, and **Dictate** also have direct icon shortcuts; long-press an icon to see its label. **Layout** offers full-width, left-hand, and right-hand typing.
+
+- **Handwrite:** choose a language, explicitly download its model, draw, tap **Recognize**, then choose a candidate. Models can be deleted; ink is never saved.
+- **Scan:** choose or photograph an image, select its script, review recognized text, and return to the original editor. Tap **Insert scanned text** to insert. Latin, Chinese, Japanese, Korean, and Devanagari OCR models are bundled and work locally.
+- **Stickers:** import an image, confirm **Use sticker** to save it in a local library, then tap it to insert into a compatible rich-content editor. Unsupported editors show an error instead of copying the image to the clipboard.
+- **Dictate:** enable on-device dictation and microphone permission in typing settings. **Voice model** requests a system language download on Android 13+; availability depends on the device. There is no cloud speech fallback. Partial speech appears in the keyboard; only finalized text is inserted.
+- English commands include “new line”, “comma”, “heart emoji”, “select phrase hello”, “delete phrase hello”, “delete last word”, “undo”, “redo”, and “stop dictation”. Phrase edits require an exact suffix at the cursor and no active selection. French commands include “nouvelle ligne”, “virgule”, “sélectionne bonjour”, “supprime bonjour”, “annuler”, and “arrête la dictée”. Editing commands are disabled in private/no-learning editors; undo/redo depend on the host app.
+
+- **Completion:** learned phrase previews never change the document until **Accept completion**. Cooperating editors can advertise `com.nboard.ime.inline_completion.v1` in `EditorInfo.extras` and handle `com.nboard.ime.INLINE_COMPLETION_PREVIEW` (`suffix`, `session`, `selectionStart`, `selectionEnd`); clear the preview on text, selection, or focus changes. Other apps use the keyboard preview.
+- **Languages:** explicitly install Latin word lists, CC-CEDICT for Pinyin conversion, or JMdict for Japanese romaji/kana conversion. Choose a candidate to insert it; models and custom source URLs are managed in the panel. These conversion dictionaries are separate from the existing French/English autocorrection engine.
+- **Translate:** choose languages, explicitly download local translation models over Wi-Fi, translate, review, then insert. Downloaded models can be deleted.
+- **GIFs:** configure your own GIPHY Android API key, then explicitly search or browse trending results. GIPHY receives those requests and your network address, never surrounding editor text. Rich-content editors receive a streaming GIF URI; Nboard does not persist GIF files or result URLs.
+- **Create sticker:** use local avatars or emoji combinations, remove a subject's background after explicitly installing Google's on-device subject model, or configure an HTTPS OpenAI-compatible image-generation endpoint, model, and key. Import source photos through **Stickers → Import sticker**, then select them in the creator. Remote generation sends only the submitted prompt and may incur provider charges. Review, save locally, or insert into a compatible editor.
+- **Size & position:** float, drag, resize, or dock the keyboard. Tools temporarily expand the floating surface; closing them restores its saved size. Docking restores the one-handed layout.
+- **Sync dictionary:** enter a WebDAV file URL, credentials, and a separate encryption passphrase of at least 12 characters. Manual sync encrypts learned words, word pairs/triples, and text replacements before upload. Conflicts require a local/remote choice. The passphrase is not saved; losing it prevents decrypting the remote copy.
+- **Codes:** explicitly paste a code or labeled verification message, review detected numeric codes, then choose one. No SMS or notification access is requested. Provider-supplied codes can also use Android's existing inline autofill surface.
+
+Provider keys and saved WebDAV credentials are encrypted with Android Keystore and excluded from backup. New feature logic uses immutable Kotlin state, pure reducers, sealed actions/effects, function-valued ports, and stateless Compose screens. Android lifecycle, storage, editor access, and SDK adapters are connected in `KeyboardFeatureComposition.kt`; existing keyboard Views remain in place.
+
+These are Android equivalents, not full iPhone parity: Apple models, Memoji/Genmoji, and iCloud are not included. System-wide in-editor ghost text requires host cooperation. Handwriting, speech, translation, and subject-model availability depends on the device and installed models. No comparison establishes better accuracy than Apple or Google.
+
+## Design system
+
+[OpenPencil library, tokens, components, and previews](design-system/README.md) includes editable Light, Dark, and AMOLED themes. The Nothing-inspired presentation uses monochrome surfaces, restrained red accents, Geist text, and display-only dot lettering. Android Views and Compose panels share the same action, typography, spacing, and focus conventions.
+
 
 ## Layout Pack Import (XML)
 
@@ -143,6 +178,8 @@ The app is bigger now mainly because of new local dictionary assets used by auto
 - `app/src/main/assets/dictionaries/french_bigrams.txt`
 
 These files increase APK size, but they keep correction/prediction fast and on-device (no network call required for core typing intelligence).
+
+Bundled OCR models also increase APK size. Handwriting language models use additional storage only after an explicit download.
 
 ## Support Development
 
@@ -237,14 +274,27 @@ Nboard sends requests to `<base URL>/chat/completions`.
 
 ## Privacy & Security
 
+### Credential autofill
+
+Choose an autofill/password-manager service in Android settings and enable its inline suggestions if required. On Android 11 or newer, compatible login fields show the provider's suggestions above Nboard's keys. Tap a suggestion to fill; provider authentication remains in the password manager.
+
+Nboard preserves provider ordering, supports a scrollable suggestion strip, and discards old suggestions when the field or keyboard session changes. Matching accounts to apps/sites still depends on Android, the target app, and your provider. Older Android versions and providers without inline support keep Android's normal autofill menu.
+
+### Sensitive input and storage
+
+- Password fields disable correction, word prediction, swipe, voice, and learning.
+- Editors requesting no personalized learning do not update the learned dictionary.
+- Clipboard entries marked sensitive are not previewed or saved in history.
+- API keys, learned text, text replacements, clipboard history, and imported stickers are excluded from backup and device transfer.
+- Before the first unlock after reboot, a basic QWERTY keyboard supports letters, numbers, and symbols without opening saved settings or sensitive storage.
+
 - AI features require internet access and send prompt text to the provider selected in settings.
 - Clipboard history is stored locally on device.
-- No telemetry or usage tracking is implemented.
+- Nboard adds no analytics of its own. The ML Kit SDK used for handwriting/OCR collects diagnostic and usage metadata, including device/app information, identifiers, input/output sizes, and configured handwriting languages; see [Google's data disclosure](https://developers.google.com/ml-kit/android-data-disclosure). Recognition of images and ink runs on-device.
 - Nboard is open source, so behavior is fully auditable.
 
 ## Future updates (Not planned yet)
 
-- Password autofill (AutofillManager integration)
 - GIF search
 
 ## Contributing & Feedback

@@ -1,9 +1,13 @@
 package com.nboard.ime
 
-import com.nboard.ime.ai.GeminiClient
 import com.nboard.ime.ai.AnthropicClient
+import com.nboard.ime.ai.GeminiClient
 import com.nboard.ime.ai.OpenAiCompatibleClient
+import com.nboard.ime.ai.TextGenerationClient
+import com.nboard.ime.ai.isValidHttpsAiBaseUrl
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.json.JSONObject
@@ -27,6 +31,53 @@ class AiClientTest {
                     )
                 )
             }
+    }
+
+    @Test
+    fun customEndpointValidation_rejectsInvalidPortsAndMalformedUrls() {
+        assertTrue(isValidHttpsAiBaseUrl("https://example.com:8443/v1"))
+        assertFalse(isValidHttpsAiBaseUrl("https://example.com:99999/v1"))
+        assertFalse(isValidHttpsAiBaseUrl("https://example.com:invalid/v1"))
+        assertFalse(isValidHttpsAiBaseUrl("https://%/v1"))
+        assertFalse(isValidHttpsAiBaseUrl("not a url"))
+        assertFalse(isValidHttpsAiBaseUrl("http://example.com/v1"))
+    }
+
+    @Test
+    fun invalidProviderUrls_returnFailureInsteadOfThrowing() = runBlocking {
+        assertTrue(
+            OpenAiCompatibleClient("https://example.com:99999/v1", "model", "key")
+                .generateText("Hello").isFailure
+        )
+        assertTrue(
+            AnthropicClient("key", "model", "https://example.com:99999/v1/messages")
+                .generateText("Hello").isFailure
+        )
+        assertTrue(
+            GeminiClient("key", "model", "https://example.com:99999/v1")
+                .generateText("Hello").isFailure
+        )
+    }
+
+    @Test
+    fun providerCancellation_propagatesInsteadOfReturningFailure() = runBlocking {
+        val cancellingHttpClient = OkHttpClient.Builder()
+            .addInterceptor { throw CancellationException("cancelled") }
+            .build()
+        val clients: List<TextGenerationClient> = listOf(
+            OpenAiCompatibleClient("https://example.com/v1", "model", "key", cancellingHttpClient),
+            AnthropicClient("key", "model", "https://example.com/v1/messages", cancellingHttpClient),
+            GeminiClient("key", "model", "https://example.com/v1", cancellingHttpClient)
+        )
+        clients.forEach { client ->
+            var cancelled = false
+            try {
+                client.generateText("Hello")
+            } catch (error: CancellationException) {
+                cancelled = true
+            }
+            assertTrue(cancelled)
+        }
     }
 
     @Test

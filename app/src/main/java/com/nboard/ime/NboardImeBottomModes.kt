@@ -5,6 +5,22 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import androidx.core.view.isVisible
 
+internal class BackgroundPresentation(val theme: android.content.Context, val resource: Int)
+
+internal class ModeButtonPresentation(
+    val resource: Int,
+    val selected: Boolean,
+    val icon: IconPresentation?
+)
+
+internal fun NboardImeService.setKeyBackgroundIfChanged(view: View, resource: Int): Boolean {
+    val previous = backgroundPresentations[view]
+    if (previous != null && previous.theme === keyboardUiContext && previous.resource == resource) return false
+    view.background = uiDrawable(resource)
+    backgroundPresentations[view] = BackgroundPresentation(keyboardUiContext, resource)
+    return true
+}
+
 internal fun NboardImeService.toggleAiMode() {
     if (!isAiAllowedInCurrentContext()) {
         return
@@ -18,7 +34,7 @@ internal fun NboardImeService.toggleAiMode() {
     } else {
         clearInlinePromptFocus()
         aiPromptInput.text?.clear()
-        setGenerating(false)
+        cancelAiGeneration()
     }
     refreshUi()
 }
@@ -32,7 +48,7 @@ internal fun NboardImeService.toggleEmojiMode() {
         isNumbersMode = false
         isSymbolsSubmenuOpen = false
         isEmojiSearchMode = false
-        setGenerating(false)
+        cancelAiGeneration()
         emojiSearchInput.text?.clear()
         clearInlinePromptFocus()
         renderEmojiGrid()
@@ -95,7 +111,7 @@ private fun NboardImeService.closeTransientBottomModePanels() {
     isEmojiSearchMode = false
     isNumbersMode = false
     isSymbolsSubmenuOpen = false
-    setGenerating(false)
+    cancelAiGeneration()
     clearInlinePromptFocus()
 }
 
@@ -104,7 +120,7 @@ internal fun NboardImeService.toggleClipboardMode() {
     isEmojiMode = false
     isEmojiSearchMode = false
     isAiMode = false
-    setGenerating(false)
+    cancelAiGeneration()
     clearInlinePromptFocus()
     isClipboardOpen = !isClipboardOpen
     renderClipboardItems()
@@ -112,8 +128,11 @@ internal fun NboardImeService.toggleClipboardMode() {
 }
 
 internal fun NboardImeService.refreshUi() {
+    toolsController?.updateVisibility()
+    refreshInlineAutofillVisibility()
     renderRecentClipboardRow()
     renderPredictionRow()
+    renderPhraseSuggestion()
     renderEmojiSuggestions()
     if (isVoiceListening && !isVoiceInputLongPressAvailable()) {
         stopVoiceInput(forceCancel = true)
@@ -123,7 +142,7 @@ internal fun NboardImeService.refreshUi() {
         isAiMode = false
         aiPromptInput.text?.clear()
         clearInlinePromptFocus()
-        setGenerating(false)
+        cancelAiGeneration()
     }
 
     refreshAutoShiftFromContext()
@@ -134,7 +153,8 @@ internal fun NboardImeService.refreshUi() {
     setVisibleAnimated(emojiPanel, isEmojiMode)
     setVisibleAnimated(recentClipboardRow, shouldShowRecentClipboardRow())
     setVisibleAnimated(predictionRow, shouldShowPredictionRow() && hasPredictionSuggestions)
-    setVisibleAnimated(keyRowsContainer, !isClipboardOpen && (!isEmojiMode || isEmojiSearchMode))
+    setVisibleAnimated(keyRowsContainer, toolsController?.showsTypingKeys != false && !isClipboardOpen &&
+        (!isEmojiMode || isEmojiSearchMode))
 
     val gboardLayout = isGboardLayoutActive()
     setVisibleAnimated(modeSwitchButton, gboardLayout || !isClipboardOpen)
@@ -145,7 +165,8 @@ internal fun NboardImeService.refreshUi() {
     setVisibleAnimated(actionButton, true)
     applyBottomRowLayoutForClipboard(isClipboardOpen)
 
-    modeSwitchButton.text = if (isNumbersMode || isEmojiMode) "ABC" else "123"
+    val modeLabel = if (isNumbersMode || isEmojiMode) "ABC" else "123"
+    if (modeSwitchButton.text != modeLabel) modeSwitchButton.text = modeLabel
     emojiSearchPill.isVisible = isEmojiMode && isEmojiSearchMode
     emojiSuggestionsScroll.isVisible = isEmojiMode && isEmojiSearchMode
     emojiGridScroll.isVisible = isEmojiMode && !isEmojiSearchMode
@@ -162,40 +183,20 @@ internal fun NboardImeService.refreshUi() {
 
     updateBottomModeIcons()
     updateModeSelectionVisuals()
-    if (isEmojiMode) {
-        setIcon(aiModeButton, R.drawable.ic_search_lucide, R.color.ai_text)
-        if (!gboardLayout) {
-            setIcon(clipboardButton, R.drawable.ic_smile_lucide, R.color.key_text)
-        }
-    }
 
     if (isVoiceListening || isVoiceStopping) {
-        actionButton.background = uiDrawable(R.drawable.bg_ai_button)
+        setKeyBackgroundIfChanged(actionButton, R.drawable.bg_ai_button)
         setIcon(actionButton, R.drawable.ic_mic_lucide, R.color.ai_text)
     } else if (isAiMode) {
-        actionButton.background = uiDrawable(R.drawable.bg_ai_button)
+        setKeyBackgroundIfChanged(actionButton, R.drawable.bg_ai_button)
         setIcon(actionButton, R.drawable.ic_circle_arrow_right_lucide, R.color.ai_text)
-    } else if (isClipboardOpen) {
-        actionButton.background = uiDrawable(R.drawable.bg_special_key)
-        setIcon(actionButton, R.drawable.ic_move_left_lucide, R.color.key_text)
-    } else if (isEmojiMode) {
-        actionButton.background = uiDrawable(R.drawable.bg_special_key)
+    } else if (isClipboardOpen || isEmojiMode) {
+        setKeyBackgroundIfChanged(actionButton, R.drawable.bg_special_key)
         setIcon(actionButton, R.drawable.ic_move_left_lucide, R.color.key_text)
     } else {
-        actionButton.background = uiDrawable(R.drawable.bg_special_key)
-        val iconRes = resolveContextualActionIcon()
-        setIcon(actionButton, iconRes, R.color.key_text)
+        setKeyBackgroundIfChanged(actionButton, R.drawable.bg_special_key)
+        setIcon(actionButton, resolveContextualActionIcon(), R.color.key_text)
     }
-
-    aiModeButton.isEnabled = !isGenerating && !(leftBottomMode == BottomKeyMode.AI && !aiAllowed)
-    leftPunctuationButton.isEnabled = !isGenerating && gboardLayout
-    rightPunctuationButton.isEnabled = !isGenerating && gboardLayout
-    clipboardButton.isEnabled = !gboardLayout && !isGenerating && !(rightBottomMode == BottomKeyMode.AI && !aiAllowed)
-    aiPromptToggleButton.isEnabled = aiAllowed && !isGenerating
-    aiPromptInput.isEnabled = aiAllowed && !isGenerating
-    aiSummarizeButton.isEnabled = aiAllowed && !isGenerating
-    aiFixGrammarButton.isEnabled = aiAllowed && !isGenerating
-    aiExpandButton.isEnabled = aiAllowed && !isGenerating
 
     setGenerating(isGenerating)
 }
@@ -228,11 +229,18 @@ internal fun NboardImeService.updateBottomKeyLayout(view: View, weight: Float, m
 }
 
 internal fun NboardImeService.updateBottomModeIcons() {
-    setIcon(aiModeButton, iconResForBottomMode(leftBottomMode), R.color.key_text)
-    if (isGboardLayoutActive()) {
-        return
+    setIcon(
+        aiModeButton,
+        if (isEmojiMode) R.drawable.ic_search_lucide else iconResForBottomMode(leftBottomMode),
+        if (isEmojiMode) R.color.ai_text else R.color.key_text
+    )
+    if (!isGboardLayoutActive()) {
+        setIcon(
+            clipboardButton,
+            if (isEmojiMode) R.drawable.ic_smile_lucide else iconResForBottomMode(rightBottomMode),
+            R.color.key_text
+        )
     }
-    setIcon(clipboardButton, iconResForBottomMode(rightBottomMode), R.color.key_text)
 }
 
 internal fun NboardImeService.iconResForBottomMode(mode: BottomKeyMode): Int {
@@ -262,8 +270,8 @@ internal fun NboardImeService.updateModeSelectionVisuals() {
                 R.drawable.bg_special_key
             }
         )
-        leftPunctuationButton.background = uiDrawable(R.drawable.bg_key)
-        rightPunctuationButton.background = uiDrawable(R.drawable.bg_key)
+        setKeyBackgroundIfChanged(leftPunctuationButton, R.drawable.bg_key)
+        setKeyBackgroundIfChanged(rightPunctuationButton, R.drawable.bg_key)
         return
     }
 
@@ -322,8 +330,24 @@ internal fun NboardImeService.styleModeButton(
     selectedBackgroundRes: Int,
     normalBackgroundRes: Int
 ) {
-    button.background = uiDrawable(if (selected) selectedBackgroundRes else normalBackgroundRes)
+    val backgroundRes = if (selected) selectedBackgroundRes else normalBackgroundRes
+    val backgroundChanged = setKeyBackgroundIfChanged(button, backgroundRes)
+    val icon = iconPresentations[button]
+    val previous = modeButtonPresentations[button]
+    if (!backgroundChanged && previous != null && previous.resource == backgroundRes &&
+        previous.selected == selected && previous.icon === icon
+    ) return
+    button.drawable?.mutate()?.setTint(
+        uiColor(
+            if (backgroundRes == R.drawable.bg_ai_button || backgroundRes == R.drawable.bg_mode_ai_selected) {
+                R.color.ai_text
+            } else {
+                R.color.key_text
+            }
+        )
+    )
     applyReducedKeyIconOffset(button, selected)
+    modeButtonPresentations[button] = ModeButtonPresentation(backgroundRes, selected, icon)
 }
 
 internal fun NboardImeService.applyReducedKeyIconOffset(button: ImageButton, selected: Boolean) {
@@ -368,33 +392,5 @@ internal fun NboardImeService.setGenerating(generating: Boolean) {
 }
 
 internal fun NboardImeService.setVisibleAnimated(view: View, visible: Boolean) {
-    if (visible) {
-        if (view.isVisible) {
-            return
-        }
-        view.animate().cancel()
-        view.alpha = 0f
-        view.translationY = dp(4).toFloat()
-        view.isVisible = true
-        view.animate()
-            .alpha(1f)
-            .translationY(0f)
-            .setDuration(120L)
-            .start()
-    } else {
-        if (!view.isVisible) {
-            return
-        }
-        view.animate().cancel()
-        view.animate()
-            .alpha(0f)
-            .translationY(dp(4).toFloat())
-            .setDuration(90L)
-            .withEndAction {
-                view.isVisible = false
-                view.alpha = 1f
-                view.translationY = 0f
-            }
-            .start()
-    }
+    KeyboardMotion.setPanelVisible(view, visible, dp(KeyboardMotion.PANEL_OFFSET_DP).toFloat())
 }

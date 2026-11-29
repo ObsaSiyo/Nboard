@@ -38,17 +38,17 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:fontFamily="serif"
+                android:fontFamily="@font/geist_variable"
                 android:text="Language profiles"
                 android:textColor="?android:attr/textColorPrimary"
-                android:textSize="25sp" />
+                android:textSize="18sp" />
         </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:fontFamily="@font/inter_variable"
+            android:fontFamily="@font/geist_variable"
             android:lineSpacingExtra="2sp"
             android:text="Each profile restores its layout, autocorrect language, and special-key choices when you use the Language key."
             android:textColor="?android:attr/textColorSecondary"

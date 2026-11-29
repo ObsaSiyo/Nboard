@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="design_system_target">48dp</dimen>
+    <dimen name="design_system_gap">4dp</dimen>
+    <dimen name="design_system_gutter">16dp</dimen>
+    <dimen name="design_system_type_body">14sp</dimen>
+    <dimen name="design_system_type_heading">18sp</dimen>
+    <dimen name="design_system_type_action">14sp</dimen>
+    <dimen name="design_system_action_padding_vertical">8dp</dimen>
+    <dimen name="design_system_action_radius">12dp</dimen>
+    <dimen name="design_system_focus_stroke">2dp</dimen>
+</resources>

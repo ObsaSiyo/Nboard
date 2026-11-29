@@ -1,6 +1,7 @@
 package com.nboard.ime
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,6 +13,12 @@ class HapticModeTest {
         assertNull(hapticEffectSpec(HapticMode.SYSTEM))
     }
 
+    @Test
+    fun customHapticSpecifications_areReusedAcrossKeyPresses() {
+        for (mode in listOf(HapticMode.LIGHT, HapticMode.MEDIUM, HapticMode.STRONG)) {
+            assertSame(hapticEffectSpec(mode), hapticEffectSpec(mode))
+        }
+    }
     @Test
     fun strengthLevels_increaseDurationAndAmplitude() {
         val light = hapticEffectSpec(HapticMode.LIGHT)!!

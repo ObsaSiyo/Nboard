@@ -1,5 +1,8 @@
 package com.nboard.ime
 
+import java.io.IOException
+import java.nio.file.Files
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -239,6 +242,56 @@ class LayoutPackManagerTest {
 
         assertTrue(error.message.orEmpty().contains("Could not parse layout XML"))
     }
+
+    @Test
+    fun replacingImportedPack_partialWriteFailurePreservesPreviousPack() {
+        val directory = Files.createTempDirectory("nboard-layout-failure").toFile()
+        try {
+            val old = directory.resolve("previous.xml")
+            old.writeText(importedPackXml("Original"))
+            val replacement = importedPackXml("Replacement")
+            val pack = LayoutPackManager.parseLayoutPackXmlForTest(replacement)
+
+            try {
+                LayoutPackManager.installImportedPack(directory, pack, replacement) { temporary, content ->
+                    temporary.writeText(content.take(20))
+                    throw IOException("Simulated interrupted write")
+                }
+                fail("Expected write failure")
+            } catch (_: IOException) {
+                assertEquals(importedPackXml("Original"), old.readText())
+                assertEquals(listOf("previous.xml"), directory.listFiles()!!.map { it.name })
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun replacingImportedPack_successRemovesPreviousPack() {
+        val directory = Files.createTempDirectory("nboard-layout-success").toFile()
+        try {
+            directory.resolve("previous.xml").writeText(importedPackXml("Original"))
+            val replacement = importedPackXml("Replacement")
+            val pack = LayoutPackManager.parseLayoutPackXmlForTest(replacement)
+
+            LayoutPackManager.installImportedPack(directory, pack, replacement)
+
+            val files = directory.listFiles()!!.toList()
+            assertEquals(1, files.size)
+            assertEquals(replacement, files.single().readText())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    private fun importedPackXml(name: String) = """
+        <layout-pack id="community.test" name="$name">
+            <row1>q w e r t y u i o p</row1>
+            <row2>a s d f g h j k l</row2>
+            <row3>z x c v b n m</row3>
+        </layout-pack>
+    """.trimIndent()
 
     private fun expectParseError(xml: String): LayoutPackParseException {
         try {

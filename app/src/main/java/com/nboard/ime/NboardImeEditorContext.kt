@@ -5,6 +5,11 @@ import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 
 internal fun NboardImeService.sendOrEnter() {
+    featureTextInput?.let {
+        it.commitText("\n", 1)
+        return
+    }
+    if (languageInput?.type?.invoke("\n") == true) return
     val inputConnection = currentInputConnection ?: return
     val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)
         ?: EditorInfo.IME_ACTION_NONE
@@ -98,20 +103,64 @@ internal fun NboardImeService.resolveContextualActionIcon(): Int {
     }
 }
 
-internal fun NboardImeService.isAiAllowedInCurrentContext(): Boolean {
-    return !isPasswordInputType(currentInputEditorInfo?.inputType ?: 0)
+internal fun NboardImeService.isAiAllowedInCurrentContext(): Boolean =
+    isUserStorageUnlocked() && !EditorInputPolicy.isPassword(currentInputEditorInfo?.inputType ?: 0)
+
+internal fun NboardImeService.allowsEditorCorrection(): Boolean {
+    val info = currentInputEditorInfo ?: return false
+    return isUserStorageUnlocked() && EditorInputPolicy.allowsCorrection(info.inputType)
 }
 
-internal fun NboardImeService.isPasswordInputType(inputType: Int): Boolean {
-    val inputClass = inputType and InputType.TYPE_MASK_CLASS
-    val variation = inputType and InputType.TYPE_MASK_VARIATION
+internal fun NboardImeService.allowsEditorPrediction(): Boolean {
+    val info = currentInputEditorInfo ?: return false
+    return isUserStorageUnlocked() && EditorInputPolicy.allowsPrediction(info.inputType)
+}
 
-    val textPassword = inputClass == InputType.TYPE_CLASS_TEXT &&
-        (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-            variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-            variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)
-    val numberPassword = inputClass == InputType.TYPE_CLASS_NUMBER &&
-        variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+internal fun NboardImeService.allowsEditorLearning(): Boolean {
+    val info = currentInputEditorInfo ?: return false
+    return isUserStorageUnlocked() && EditorInputPolicy.allowsLearning(info.inputType, info.imeOptions)
+}
 
-    return textPassword || numberPassword
+internal fun NboardImeService.allowsEditorSwipeAndVoice(): Boolean {
+    val info = currentInputEditorInfo ?: return false
+    return isUserStorageUnlocked() && EditorInputPolicy.allowsSwipeAndVoice(info.inputType)
+}
+
+internal fun NboardImeService.isPasswordInputType(inputType: Int): Boolean =
+    EditorInputPolicy.isPassword(inputType)
+
+/** EditorInfo-derived privacy rules; keep field classification independent of the service. */
+internal object EditorInputPolicy {
+    fun isPassword(inputType: Int): Boolean {
+        val inputClass = inputType and InputType.TYPE_MASK_CLASS
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        val textPassword = inputClass == InputType.TYPE_CLASS_TEXT &&
+            (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)
+        return textPassword || (inputClass == InputType.TYPE_CLASS_NUMBER &&
+            variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+    }
+
+    fun allowsCorrection(inputType: Int): Boolean {
+        if (!allowsPrediction(inputType)) return false
+        return when (inputType and InputType.TYPE_MASK_VARIATION) {
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_URI,
+            InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT -> false
+            else -> true
+        }
+    }
+
+    fun allowsPrediction(inputType: Int): Boolean =
+        inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
+            !isPassword(inputType) &&
+            inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS == 0
+
+    fun allowsLearning(inputType: Int, imeOptions: Int): Boolean =
+        !isPassword(inputType) &&
+            imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0
+
+    fun allowsSwipeAndVoice(inputType: Int): Boolean = !isPassword(inputType)
 }

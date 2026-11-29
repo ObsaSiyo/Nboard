@@ -18,11 +18,13 @@ import android.icu.lang.UCharacter
 import android.icu.lang.UProperty
 import android.icu.text.BreakIterator
 import android.inputmethodservice.InputMethodService
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
+import android.os.UserManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -47,6 +49,8 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
+import android.view.inputmethod.InlineSuggestionsRequest
+import android.view.inputmethod.InlineSuggestionsResponse
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -58,6 +62,7 @@ import android.widget.PopupWindow
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.annotation.RequiresApi
 import androidx.appcompat.widget.AppCompatButton
 import androidx.appcompat.widget.AppCompatImageButton
 import androidx.appcompat.widget.AppCompatTextView
@@ -82,17 +87,40 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.Normalizer
+import java.util.WeakHashMap
 import java.util.Locale
 
 class NboardImeService : InputMethodService() {
     internal val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private lateinit var keyboardUiContext: Context
+    internal lateinit var keyboardUiContext: Context
+    private var unlockedStateInitialized = false
+    private var usingBasicInputView = false
+    private var inlineAutofill: InlineAutofillController? = null
+    internal var editorSessionId = 0L
+    internal var editorSelectionStart = -1
+    internal var editorSelectionEnd = -1
+    internal var aiGenerationJob: Job? = null
+    internal var typingFeatures = TypingFeatures()
+    internal val typingSession = TypingSessionState()
+    internal var phraseSuggestionButton: AppCompatButton? = null
+    internal var trackpadSelectionEnabled = false
+    internal var audioManager: AudioManager? = null
+    internal var toolsController: KeyboardFeatureComposition.Tools? = null
+    internal var featureTextInput: InputConnection? = null
+    internal var clearFeatureTextFocus: (() -> Unit)? = null
+    internal var languageInput: LanguageInput? = null
+    private var keyboardFrame: FrameLayout? = null
+    private var restoreKeyboardButton: AppCompatButton? = null
 
     internal var clipboardManager: ClipboardManager? = null
     internal var vibrator: Vibrator? = null
     internal lateinit var clipboardHistoryStore: ClipboardHistoryStore
     internal lateinit var textGenerationClient: TextGenerationClient
-    private var interTypeface: Typeface? = null
+    private var keyboardTypeface: Typeface? = null
+    internal val iconPresentations = WeakHashMap<ImageButton, IconPresentation>()
+    internal val backgroundPresentations = WeakHashMap<View, BackgroundPresentation>()
+    internal val modeButtonPresentations = WeakHashMap<ImageButton, ModeButtonPresentation>()
+    private var keyRowsPresentation: KeyRowsPresentation? = null
 
     internal lateinit var keyboardRoot: LinearLayout
     internal lateinit var voiceInputGlow: View
@@ -137,6 +165,20 @@ class NboardImeService : InputMethodService() {
     private lateinit var row1: LinearLayout
     private lateinit var row2: LinearLayout
     private lateinit var row3: LinearLayout
+    private data class KeyRowsPresentation(
+        val root: View,
+        val theme: Context,
+        val typeface: Typeface?,
+        val layout: LayoutPack,
+        val numberRow: Boolean,
+        val numbersMode: Boolean,
+        val symbolsSubmenu: Boolean,
+        val shiftActive: Boolean,
+        val capsLock: Boolean,
+        val swipeTyping: Boolean,
+        val insetPx: Int,
+        val apostropheSlot: Boolean
+    )
     private lateinit var bottomRow: LinearLayout
 
     internal lateinit var modeSwitchButton: Button
@@ -165,7 +207,6 @@ class NboardImeService : InputMethodService() {
     internal var rightBottomModeOptions = listOf(BottomKeyMode.CLIPBOARD, BottomKeyMode.EMOJI)
     internal var activeLayoutPack = LayoutPackManager.defaultPack()
     internal var keyboardLanguageMode = KeyboardLanguageMode.FRENCH
-    private var keyboardFontMode = KeyboardFontMode.INTER
     private var appThemeMode = AppThemeMode.SYSTEM
     internal var wordPredictionEnabled = true
     internal var swipeTypingEnabled = true
@@ -234,6 +275,18 @@ class NboardImeService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         keyboardUiContext = this
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            inlineAutofill = InlineAutofillController(this)
+        }
+        initializeUnlockedStateIfAvailable()
+    }
+
+    internal fun isUserStorageUnlocked(): Boolean =
+        getSystemService(UserManager::class.java)?.isUserUnlocked == true
+
+    private fun initializeUnlockedStateIfAvailable(): Boolean {
+        if (!isUserStorageUnlocked()) return false
+        if (unlockedStateInitialized) return true
         clipboardHistoryStore = ClipboardHistoryStore(this)
         reloadTypingSettings()
         autoCorrectEngine = AutoCorrect(this)
@@ -266,14 +319,22 @@ class NboardImeService : InputMethodService() {
         clipboardManager = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager
         clipboardManager?.addPrimaryClipChangedListener(clipboardListener)
         captureClipboardPrimary()
+        unlockedStateInitialized = true
+        return true
     }
 
     override fun onDestroy() {
+        cancelAiGeneration()
+        inlineAutofill?.finishInput()
+        toolsController?.close()
         dismissActivePopup()
         stopAiProcessingAnimations()
         stopVoiceInput(forceCancel = true)
         destroyVoiceRecognizer()
-        savePredictionLearning(force = true)
+        if (unlockedStateInitialized) {
+            reloadTypingFeatureSettings()
+            savePredictionLearning(force = true)
+        }
         recentClipboardExpiryJob?.cancel()
         clipboardManager?.removePrimaryClipChangedListener(clipboardListener)
         serviceScope.cancel()
@@ -281,6 +342,10 @@ class NboardImeService : InputMethodService() {
     }
 
     override fun onCreateInputView(): View {
+        if (!initializeUnlockedStateIfAvailable()) {
+            usingBasicInputView = true
+            return buildFallbackInputView()
+        }
         return try {
             reloadTypingSettings()
             reloadBottomModesFromSettings()
@@ -288,6 +353,10 @@ class NboardImeService : InputMethodService() {
             keyboardUiContext = createKeyboardUiContext()
             val root = LayoutInflater.from(keyboardUiContext).inflate(R.layout.keyboard_view, null)
             bindViews(root)
+            usingBasicInputView = false
+            inlineAutofill?.bind(root)
+            if (toolsController == null) toolsController = KeyboardFeatureComposition.tools(this)
+            toolsController?.bind(root)
             applyTypographyAndIcons()
             setupEmojiPanel()
             bindListeners()
@@ -297,16 +366,27 @@ class NboardImeService : InputMethodService() {
             renderEmojiSuggestions()
             renderRecentClipboardRow()
             refreshUi()
-            root
+            val docked = wrapKeyboardForOneHandedInput(root)
+            toolsController?.wrapInputView(docked) ?: docked
         } catch (error: Exception) {
             Log.e(TAG, "Failed to create input view", error)
             toast("Nboard failed to load full keyboard, using fallback")
+            usingBasicInputView = true
             buildFallbackInputView()
         }
     }
 
     override fun onStartInput(editorInfo: EditorInfo?, restarting: Boolean) {
         super.onStartInput(editorInfo, restarting)
+        cancelAiGeneration()
+        editorSessionId++
+        editorSelectionStart = editorInfo?.initialSelStart ?: -1
+        editorSelectionEnd = editorInfo?.initialSelEnd ?: -1
+        inlineAutofill?.startInput()
+        destroyVoiceRecognizer()
+        typingSession.reset()
+        trackpadSelectionEnabled = false
+        toolsController?.onStartInput(editorInfo)
         manualShiftMode = ShiftMode.OFF
         isAutoShiftEnabled = true
         lastShiftTapAtMs = 0L
@@ -328,10 +408,14 @@ class NboardImeService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        if (!initializeUnlockedStateIfAvailable()) return
+        if (usingBasicInputView) setInputView(onCreateInputView())
+        inlineAutofill?.startInputView()
         updateSmartTypingBehavior(info)
         reloadTypingSettings()
         reloadBottomModesFromSettings()
         keyboardUiContext = createKeyboardUiContext()
+        applyKeyboardPlacement()
         if (!voiceInputEnabled) {
             stopVoiceInput(forceCancel = true)
         } else {
@@ -349,14 +433,18 @@ class NboardImeService : InputMethodService() {
             renderRecentClipboardRow()
             refreshUi()
         }
+        toolsController?.onStartInputView()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        cancelAiGeneration()
+        inlineAutofill?.finishInput()
+        toolsController?.onFinishInputView()
         dismissActivePopup()
         stopAiProcessingAnimations()
         stopVoiceInput(forceCancel = true)
-        setGenerating(false)
+        if (::aiPromptInput.isInitialized) setGenerating(false)
         isAiMode = false
         isClipboardOpen = false
         isNumbersMode = false
@@ -380,11 +468,117 @@ class NboardImeService : InputMethodService() {
         clearInlinePromptFocus()
     }
 
+    override fun onFinishInput() {
+        cancelAiGeneration()
+        toolsController?.onFinishInputView()
+        editorSessionId++
+        inlineAutofill?.finishInput()
+        stopVoiceInput(forceCancel = true)
+        destroyVoiceRecognizer()
+        super.onFinishInput()
+    }
+
+    override fun onComputeInsets(outInsets: InputMethodService.Insets) {
+        super.onComputeInsets(outInsets)
+        toolsController?.computeInsets(outInsets)
+    }
+
+    override fun onEvaluateFullscreenMode(): Boolean =
+        toolsController?.isFloating != true && super.onEvaluateFullscreenMode()
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        toolsController?.viewportChanged()
+        if (::keyboardRoot.isInitialized && !usingBasicInputView) {
+            appThemeMode = KeyboardModeSettings.loadThemeMode(this)
+            keyboardUiContext = createKeyboardUiContext()
+            applyTypographyAndIcons()
+            renderKeyRows()
+            renderEmojiGrid()
+            refreshUi()
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? {
+        if (!isUserStorageUnlocked()) return null
+        return inlineAutofill?.createRequest(uiExtras)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean =
+        inlineAutofill?.onResponse(response) ?: false
+
+    internal fun hasInlineAutofillSuggestions(): Boolean =
+        inlineAutofill?.hasVisibleSuggestions == true
+
+    internal fun refreshInlineAutofillVisibility() {
+        inlineAutofill?.updateVisibility()
+    }
+
+    internal fun isInputToolPanelOpen(): Boolean = toolsController?.isPanelOpen == true
+
+    internal fun updateOneHandMode(mode: OneHandMode) {
+        typingFeatures = typingFeatures.copy(oneHandMode = mode)
+        KeyboardModeSettings.saveTypingFeatures(this, typingFeatures)
+        applyKeyboardPlacement()
+        toolsController?.updateVisibility()
+    }
+
+    private fun wrapKeyboardForOneHandedInput(root: View): View {
+        val frame = FrameLayout(this).apply {
+            setBackgroundColor(uiColor(R.color.keyboard_bg))
+            addView(root, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+        }
+        keyboardFrame = frame
+        restoreKeyboardButton = AppCompatButton(this).apply {
+            text = "Full"
+            contentDescription = "Restore full-width keyboard"
+            setAllCaps(false)
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(0, 0, 0, 0)
+            setOnClickListener { updateOneHandMode(OneHandMode.CENTER) }
+        }
+        frame.addView(restoreKeyboardButton, FrameLayout.LayoutParams(dp(48), dp(48)))
+        frame.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) applyKeyboardPlacement()
+        }
+        applyKeyboardPlacement()
+        return frame
+    }
+
+    internal fun applyKeyboardPlacement() {
+        val frame = keyboardFrame ?: return
+        val mode = if (toolsController?.isFloating == true) OneHandMode.CENTER else typingFeatures.oneHandMode
+        val fullWidth = frame.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val layout = keyboardRoot.layoutParams as? FrameLayout.LayoutParams ?: return
+        val width = if (mode == OneHandMode.CENTER) ViewGroup.LayoutParams.MATCH_PARENT
+            else (fullWidth * 0.82f).toInt()
+        val gravity = if (mode == OneHandMode.RIGHT) Gravity.END else Gravity.START
+        if (layout.width != width || layout.gravity != gravity) {
+            layout.width = width
+            layout.gravity = gravity
+            keyboardRoot.layoutParams = layout
+        }
+        restoreKeyboardButton?.apply {
+            isVisible = mode != OneHandMode.CENTER
+            val buttonLayout = layoutParams as FrameLayout.LayoutParams
+            buttonLayout.gravity = Gravity.CENTER_VERTICAL or
+                if (mode == OneHandMode.LEFT) Gravity.END else Gravity.START
+            layoutParams = buttonLayout
+        }
+    }
+
     private fun updateSmartTypingBehavior(editorInfo: EditorInfo?) {
         smartTypingBehavior = SmartTypingBehavior(editorInfo)
     }
 
     private fun reloadTypingSettings() {
+        reloadTypingFeatureSettings()
+        audioManager = getSystemService(AudioManager::class.java)
         appThemeMode = KeyboardModeSettings.loadThemeMode(this)
         activeLayoutPack = LayoutPackManager.resolveActive(this)
         keyboardLanguageMode = KeyboardModeSettings.loadLanguageMode(this)
@@ -394,7 +588,6 @@ class NboardImeService : InputMethodService() {
         if (::bigramPredictor.isInitialized) {
             bigramPredictor.setModeFromKeyboardMode(keyboardLanguageMode)
         }
-        keyboardFontMode = KeyboardModeSettings.loadFontMode(this)
         wordPredictionEnabled = KeyboardModeSettings.loadWordPredictionEnabled(this)
         swipeTypingEnabled = KeyboardModeSettings.loadSwipeTypingEnabled(this)
         swipeTrailEnabled = KeyboardModeSettings.loadSwipeTrailEnabled(this)
@@ -404,7 +597,8 @@ class NboardImeService : InputMethodService() {
         autoSpaceAfterPunctuationEnabled = KeyboardModeSettings.loadAutoSpaceAfterPunctuationEnabled(this)
         autoCapitalizeAfterPunctuationEnabled = KeyboardModeSettings.loadAutoCapitalizeAfterPunctuationEnabled(this)
         returnToLettersAfterNumberSpaceEnabled = KeyboardModeSettings.loadReturnToLettersAfterNumberSpaceEnabled(this)
-        interTypeface = when (keyboardFontMode) {
+        keyboardTypeface = when (KeyboardModeSettings.loadFontMode(this)) {
+            KeyboardFontMode.GEIST -> ResourcesCompat.getFont(this, R.font.geist_variable)
             KeyboardFontMode.INTER -> ResourcesCompat.getFont(this, R.font.inter_variable)
             KeyboardFontMode.ROBOTO -> Typeface.create("sans-serif", Typeface.NORMAL)
         }
@@ -433,15 +627,15 @@ class NboardImeService : InputMethodService() {
     private fun createKeyboardUiContext(): Context {
         val themeMode = appThemeMode
         val baseContext = when (themeMode) {
-            AppThemeMode.SYSTEM -> this
+            AppThemeMode.SYSTEM, AppThemeMode.WALLPAPER -> this
             AppThemeMode.LIGHT -> createUiModeContext(Configuration.UI_MODE_NIGHT_NO)
             AppThemeMode.DARK,
             AppThemeMode.AMOLED -> createUiModeContext(Configuration.UI_MODE_NIGHT_YES)
         }
-        val style = if (themeMode == AppThemeMode.AMOLED) {
-            R.style.Theme_Nboard_Amoled
-        } else {
-            R.style.Theme_Nboard
+        val style = when (themeMode) {
+            AppThemeMode.AMOLED -> R.style.Theme_Nboard_Amoled
+            AppThemeMode.WALLPAPER -> R.style.Theme_Nboard_Wallpaper
+            else -> R.style.Theme_Nboard
         }
         return ContextThemeWrapper(baseContext, style)
     }
@@ -468,6 +662,13 @@ class NboardImeService : InputMethodService() {
             candidatesStart,
             candidatesEnd
         )
+        editorSelectionStart = newSelStart
+        editorSelectionEnd = newSelEnd
+        if (oldSelStart != newSelStart || oldSelEnd != newSelEnd) {
+            languageInput?.contextChanged?.invoke()
+            cancelAiGeneration()
+            clearFeatureTextFocus?.invoke()
+        }
         if (isAiPromptInputActive() || isEmojiSearchInputActive()) {
             clearInlinePromptFocus()
         }
@@ -547,6 +748,7 @@ class NboardImeService : InputMethodService() {
         recentClipboardChip = root.findViewById(R.id.recentClipboardChip)
         recentClipboardChevronButton = root.findViewById(R.id.recentClipboardChevronButton)
         predictionRow = root.findViewById(R.id.predictionRow)
+        phraseSuggestionButton = root.findViewById(R.id.phraseSuggestionButton)
         predictionWord1Button = root.findViewById(R.id.predictionWord1Button)
         predictionWord2Button = root.findViewById(R.id.predictionWord2Button)
         predictionWord3Button = root.findViewById(R.id.predictionWord3Button)
@@ -558,6 +760,13 @@ class NboardImeService : InputMethodService() {
         row1 = root.findViewById(R.id.row1)
         row2 = root.findViewById(R.id.row2)
         row3 = root.findViewById(R.id.row3)
+        row1.addOnLayoutChangeListener { view, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft && activeLayoutPack.isQwertyLike) {
+                view.post {
+                    if (row1 === view && !usingBasicInputView) renderKeyRows()
+                }
+            }
+        }
         bottomRow = root.findViewById(R.id.bottomRow)
 
         modeSwitchButton = root.findViewById(R.id.modeSwitchButton)
@@ -609,16 +818,16 @@ class NboardImeService : InputMethodService() {
         predictionWord2Button.background = uiDrawable(R.drawable.bg_chip)
         predictionWord3Button.background = uiDrawable(R.drawable.bg_prediction_side_chip)
 
-        applySerifTypeface(modeSwitchButton)
+        applyInterTypeface(modeSwitchButton)
         modeSwitchButton.textSize = 15f
         applyInterTypeface(leftPunctuationButton)
         leftPunctuationButton.textSize = 18f
         applyInterTypeface(spaceButton)
         applyInterTypeface(rightPunctuationButton)
         rightPunctuationButton.textSize = 18f
-        applySerifTypeface(aiSummarizeButton)
-        applySerifTypeface(aiFixGrammarButton)
-        applySerifTypeface(aiExpandButton)
+        applyInterTypeface(aiSummarizeButton)
+        applyInterTypeface(aiFixGrammarButton)
+        applyInterTypeface(aiExpandButton)
         applyInterTypeface(aiPromptInput)
         applyInterTypeface(emojiSearchInput)
         applyInterTypeface(recentClipboardChip)
@@ -945,6 +1154,21 @@ class NboardImeService : InputMethodService() {
         isNumberRowEnabled = KeyboardModeSettings.loadNumberRowEnabled(this)
         dismissActivePopup()
         activeSwipeTypingSession = null
+        val insetPx = if (!isNumbersMode && isQwertyLayoutActive()) resolveQwertySecondRowInsetPx() else 0
+        val apostropheSlot = hasApostropheBottomSlot()
+        val previous = keyRowsPresentation
+        if (previous != null && previous.root === keyboardRoot &&
+            previous.theme === keyboardUiContext && previous.typeface === keyboardTypeface &&
+            previous.layout === activeLayoutPack && previous.numberRow == isNumberRowEnabled &&
+            previous.numbersMode == isNumbersMode && previous.symbolsSubmenu == isSymbolsSubmenuOpen &&
+            previous.shiftActive == isShiftActive() &&
+            previous.capsLock == (manualShiftMode == ShiftMode.CAPS_LOCK) &&
+            previous.swipeTyping == swipeTypingEnabled && previous.insetPx == insetPx &&
+            previous.apostropheSlot == apostropheSlot
+        ) {
+            return
+        }
+        keyRowsPresentation = null
         swipeLetterKeyByView.clear()
 
         row0.removeAllViews()
@@ -952,6 +1176,11 @@ class NboardImeService : InputMethodService() {
         row2.removeAllViews()
         row3.removeAllViews()
         row0.isVisible = false
+        val presentation = KeyRowsPresentation(
+            keyboardRoot, keyboardUiContext, keyboardTypeface, activeLayoutPack,
+            isNumberRowEnabled, isNumbersMode, isSymbolsSubmenuOpen, isShiftActive(),
+            manualShiftMode == ShiftMode.CAPS_LOCK, swipeTypingEnabled, insetPx, apostropheSlot
+        )
 
         if (isNumbersMode) {
             if (isSymbolsSubmenuOpen) {
@@ -965,7 +1194,6 @@ class NboardImeService : InputMethodService() {
                     backgroundRes = R.drawable.bg_special_key,
                     weight = 1.25f,
                     textSizeSp = 16.5f,
-                    useSerifTypeface = true,
                     isLast = false
                 ) {
                     isSymbolsSubmenuOpen = false
@@ -983,7 +1211,6 @@ class NboardImeService : InputMethodService() {
                     backgroundRes = R.drawable.bg_special_key,
                     weight = 1.25f,
                     textSizeSp = 16.5f,
-                    useSerifTypeface = true,
                     isLast = false
                 ) {
                     isSymbolsSubmenuOpen = true
@@ -1004,13 +1231,14 @@ class NboardImeService : InputMethodService() {
             ) {
                 deleteOneCharacter()
             }
+            keyRowsPresentation = presentation
             return
         }
 
         val alphaRow1 = activeLayoutPack.row1
         val alphaRow2 = activeLayoutPack.row2
         val alphaRow3 = activeLayoutPack.row3.filterNot {
-            it == "'" && hasApostropheBottomSlot()
+            it == "'" && apostropheSlot
         }
         val alphaRow3Weight = if (isQwertyLayoutActive()) 0.875f else 1f
 
@@ -1030,7 +1258,6 @@ class NboardImeService : InputMethodService() {
         row2.translationX = 0f
         addTextKeys(row1, alphaRow1, shiftAware = true, topNumberVariants = topNumberVariants)
         if (isQwertyLayoutActive()) {
-            val insetPx = resolveQwertySecondRowInsetPx()
             addRowInsetSpacer(row2, insetPx, addTrailingGap = true)
             addTextKeys(row2, alphaRow2, shiftAware = true, includeEndSpacing = true)
             addRowInsetSpacer(row2, insetPx, addTrailingGap = false)
@@ -1075,6 +1302,7 @@ class NboardImeService : InputMethodService() {
         ) {
             deleteOneCharacter()
         }
+        keyRowsPresentation = presentation
     }
 
     private fun addTextKeys(
@@ -1254,7 +1482,7 @@ class NboardImeService : InputMethodService() {
             isTouchable = false
             isClippingEnabled = false
             setBackgroundDrawable(ColorDrawable(0x00000000))
-            elevation = dp(6).toFloat()
+            elevation = 0f
             setOnDismissListener {
                 if (activePopupWindow === this) {
                     activePopupWindow = null
@@ -1315,12 +1543,11 @@ class NboardImeService : InputMethodService() {
     private fun highlightVariantSelection(selectedIndex: Int) {
         val session = activeVariantSession ?: return
         session.optionViews.forEachIndexed { index, view ->
-            val bg = if (index == selectedIndex) {
-                R.drawable.bg_popup_option_selected
-            } else {
-                R.drawable.bg_popup_option
-            }
-            view.background = uiDrawable(bg)
+            val selected = index == selectedIndex
+            view.background = uiDrawable(
+                if (selected) R.drawable.bg_popup_option_selected else R.drawable.bg_popup_option
+            )
+            view.setTextColor(uiColor(if (selected) R.color.ai_text else R.color.key_text))
         }
     }
 
@@ -1388,6 +1615,9 @@ class NboardImeService : InputMethodService() {
             view.background = uiDrawable(
                 if (selected) R.drawable.bg_popup_option_selected else R.drawable.bg_popup_option
             )
+            (view as? ImageButton)?.drawable?.mutate()?.setTint(
+                uiColor(if (selected) R.color.ai_text else R.color.key_text)
+            )
         }
     }
 
@@ -1439,7 +1669,7 @@ class NboardImeService : InputMethodService() {
                 background = uiDrawable(
                     if (isSelected) R.drawable.bg_popup_option_selected else R.drawable.bg_popup_option
                 )
-                setIcon(this, option.iconRes, R.color.key_text)
+                setIcon(this, option.iconRes, if (isSelected) R.color.ai_text else R.color.key_text)
                 flattenView(this)
                 contentDescription = option.mode.value
                 layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).also {
@@ -1492,7 +1722,7 @@ class NboardImeService : InputMethodService() {
             isTouchable = false
             isClippingEnabled = false
             setBackgroundDrawable(ColorDrawable(0x00000000))
-            elevation = dp(6).toFloat()
+            elevation = 0f
             setOnDismissListener {
                 if (activePopupWindow === this) {
                     activePopupWindow = null
@@ -1604,11 +1834,7 @@ class NboardImeService : InputMethodService() {
     }
 
     internal fun applyInterTypeface(view: TextView) {
-        interTypeface?.let { view.typeface = it }
-    }
-
-    internal fun applySerifTypeface(view: TextView) {
-        view.typeface = Typeface.SERIF
+        keyboardTypeface?.let { view.typeface = it }
     }
 
     internal fun uiColor(colorRes: Int): Int {
@@ -1630,8 +1856,9 @@ class NboardImeService : InputMethodService() {
             R.color.key_text -> R.attr.colorKeyText
             R.color.space_text -> R.attr.colorSpaceText
             R.color.send_bg -> R.attr.colorSendBg
+            R.color.ai_bg -> R.attr.colorActionPrimaryBg
+            R.color.popup_selected_dark -> R.attr.colorActionPrimaryPressedBg
             R.color.send_text -> R.attr.colorSendText
-            R.color.popup_shadow -> R.attr.colorPopupShadow
             else -> null
         }
     }
@@ -1649,43 +1876,7 @@ class NboardImeService : InputMethodService() {
         }
     }
 
-    private fun buildFallbackInputView(): View {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(uiColor(R.color.keyboard_bg))
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            clipChildren = false
-        }
-
-        listOf("A", "B", "C", "Space", "<-").forEachIndexed { index, key ->
-            val button = AppCompatButton(this).apply {
-                text = key
-                setAllCaps(false)
-                applyInterTypeface(this)
-                background = uiDrawable(R.drawable.bg_key)
-                flattenView(this)
-            }
-            configureKeyTouch(
-                view = button,
-                repeatOnHold = key == "<-",
-                longPressAction = null,
-                tapOnDown = true
-            ) {
-                when (key) {
-                    "Space" -> currentInputConnection?.commitText(" ", 1)
-                    "<-" -> currentInputConnection?.let { deletePreviousGrapheme(it) }
-                    else -> currentInputConnection?.commitText(key.lowercase(Locale.US), 1)
-                }
-            }
-            button.layoutParams = LinearLayout.LayoutParams(0, dp(KEY_HEIGHT_DP), 1f).also {
-                if (index < 4) {
-                    it.marginEnd = dp(KEY_HORIZONTAL_GAP_DP)
-                }
-            }
-            root.addView(button)
-        }
-        return root
-    }
+    private fun buildFallbackInputView(): View = buildBasicKeyboardView()
 
     internal fun dp(value: Int): Int {
         return (value * resources.displayMetrics.density + 0.5f).toInt()

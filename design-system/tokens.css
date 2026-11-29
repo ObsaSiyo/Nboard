@@ -1,0 +1,47 @@
+/* Nboard Nothing-inspired palette; Geist UI, DotGothic16 for short branding only. */
+@font-face { font-family: "Geist"; src: url("../app/src/main/res/font/geist_variable.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "DotGothic16"; src: url("../app/src/main/res/font/dotgothic16_regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+:root {
+  --ds-token-light-keyboard: #F3F3F3;
+  --ds-token-light-key: #FFFFFF;
+  --ds-token-light-special: #E2E2E2;
+  --ds-token-light-text: #171717;
+  --ds-token-light-muted: #666666;
+  --ds-token-light-accent: #C52228;
+  --ds-token-light-accentText: #FFFFFF;
+  --ds-token-light-raised: #FFFFFF;
+  --ds-token-light-selection: #A91D23;
+  --ds-token-dark-keyboard: #141414;
+  --ds-token-dark-key: #242424;
+  --ds-token-dark-special: #343434;
+  --ds-token-dark-text: #F5F5F5;
+  --ds-token-dark-muted: #B0B0B0;
+  --ds-token-dark-accent: #C52228;
+  --ds-token-dark-accentText: #FFFFFF;
+  --ds-token-dark-raised: #242424;
+  --ds-token-dark-selection: #A91D23;
+  --ds-token-amoled-keyboard: #000000;
+  --ds-token-amoled-key: #111111;
+  --ds-token-amoled-special: #242424;
+  --ds-token-amoled-text: #F5F5F5;
+  --ds-token-amoled-muted: #B0B0B0;
+  --ds-token-amoled-accent: #C52228;
+  --ds-token-amoled-accentText: #FFFFFF;
+  --ds-token-amoled-raised: #111111;
+  --ds-token-amoled-selection: #A91D23;
+  --ds-token-target: 48px;
+  --ds-token-key: 48px;
+  --ds-token-icon: 20px;
+  --ds-token-gap: 4px;
+  --ds-token-gutter: 16px;
+  --ds-token-keyRadius: 10px;
+  --ds-token-radius: 12px;
+  --ds-token-chipRadius: 12px;
+  --ds-token-caption: 12px;
+  --ds-token-body: 14px;
+  --ds-token-title: 18px;
+  --ds-font-body: "Geist", sans-serif;
+  --ds-font-brand: "DotGothic16", "Geist", sans-serif;
+  --ds-token-motion-fast: 120ms;
+  --ds-token-motion-standard: 200ms;
+}

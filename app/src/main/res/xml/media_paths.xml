@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path name="stickers" path="stickers/" />
+    <cache-path name="media_capture" path="media_capture/" />
+    <cache-path name="feature_media" path="feature_media/" />
+</paths>

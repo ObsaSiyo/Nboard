@@ -7,6 +7,8 @@
 
     <application
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@drawable/ic_launcher_logo"
         android:roundIcon="@drawable/ic_launcher_logo"
         android:label="Nboard"
@@ -29,6 +31,22 @@
         <activity
             android:name=".LanguageProfilesActivity"
             android:exported="false" />
+
+        <activity android:name=".TypingPreferencesActivity" android:exported="false" />
+        <activity android:name=".MediaInputActivity" android:exported="false" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.media"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/media_paths" />
+        </provider>
+        <provider
+            android:name=".GifContentProvider"
+            android:authorities="${applicationId}.gifs"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <service
             android:name=".NboardImeService"

@@ -1,6 +1,8 @@
 package com.nboard.ime
 
 import android.content.Context
+import org.json.JSONObject
+import java.util.Locale
 
 enum class BottomKeyMode(val value: String) {
     AI("ai"),
@@ -34,12 +36,14 @@ enum class KeyboardLanguageMode(val value: String) {
 
 enum class AppThemeMode(val value: String) {
     SYSTEM("system"),
+    WALLPAPER("wallpaper"),
     LIGHT("light"),
     DARK("dark"),
     AMOLED("amoled")
 }
 
 enum class KeyboardFontMode(val value: String) {
+    GEIST("geist"),
     INTER("inter"),
     ROBOTO("roboto")
 }
@@ -174,6 +178,130 @@ object KeyboardModeSettings {
     private const val KEY_RETURN_TO_LETTERS_AFTER_NUMBER_SPACE_ENABLED =
         "return_to_letters_after_number_space_enabled"
     private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
+    private const val KEY_TEXT_REPLACEMENTS = "typing_text_replacements"
+    private const val KEY_DOUBLE_SPACE_PERIOD = "typing_double_space_period"
+    private const val KEY_SMART_PUNCTUATION = "typing_smart_punctuation"
+    private const val KEY_KEYBOARD_SOUNDS = "typing_keyboard_sounds"
+    private const val KEY_ONE_HAND_MODE = "typing_one_hand_mode"
+    private const val KEY_PHRASE_SUGGESTIONS = "typing_phrase_suggestions"
+    private const val KEY_DICTATION_LANGUAGE = "typing_dictation_language"
+    private const val KEY_LEARNING_RESET_GENERATION = "typing_learning_reset_generation"
+    private const val KEY_SYNC_BASELINE = "dictionary_sync_baseline_v1"
+    private const val KEY_SYNC_URL = "dictionary_sync_webdav_url"
+    internal const val SYNC_USERNAME_SECRET = "dictionary_sync_webdav_username"
+    internal const val SYNC_PASSWORD_SECRET = "dictionary_sync_webdav_password"
+
+    /** The IME must force-save pending learned counts before capture and reload after apply. */
+    internal fun readDictionaryLocal(context: Context): DictionaryLocal {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        fun counts(key: String): Map<String, Int> {
+            val raw = prefs.getString(key, null) ?: return emptyMap()
+            val json = JSONObject(raw)
+            return json.keys().asSequence().associateWith { word ->
+                json.getInt(word).also { require(it > 0) { "Invalid learned count" } }
+            }
+        }
+        val replacements = prefs.getString(KEY_TEXT_REPLACEMENTS, null)?.let { raw ->
+            val json = JSONObject(raw)
+            json.keys().asSequence().associateWith { json.getString(it) }
+        } ?: emptyMap()
+        val baseline = prefs.getString(KEY_SYNC_BASELINE, null)?.let {
+            decodeDictionary(it.toByteArray(Charsets.UTF_8))
+        } ?: DictionaryData()
+        return DictionaryLocal(DictionaryData(
+            counts(KEY_LEARNED_WORD_COUNTS_JSON),
+            counts(KEY_LEARNED_BIGRAM_COUNTS_JSON),
+            counts(KEY_LEARNED_TRIGRAM_COUNTS_JSON),
+            replacements
+        ), baseline)
+    }
+
+    /** Compare and commit all four real typing stores and their last synced baseline atomically. */
+    @Synchronized internal fun applyDictionaryLocal(context: Context, expected: DictionaryLocal, merged: DictionaryData): Boolean {
+        if (readDictionaryLocal(context) != expected) return false
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        fun counts(values: Map<String, Int>): String = JSONObject(values).toString()
+        return prefs.edit()
+            .putString(KEY_LEARNED_WORD_COUNTS_JSON, counts(merged.words))
+            .putString(KEY_LEARNED_BIGRAM_COUNTS_JSON, counts(merged.bigrams))
+            .putString(KEY_LEARNED_TRIGRAM_COUNTS_JSON, counts(merged.trigrams))
+            .putString(KEY_TEXT_REPLACEMENTS, JSONObject(merged.replacements).toString())
+            .putString(KEY_SYNC_BASELINE, String(encodeDictionary(merged), Charsets.UTF_8))
+            .putLong(KEY_LEARNING_RESET_GENERATION, prefs.getLong(KEY_LEARNING_RESET_GENERATION, 0L) + 1)
+            .commit()
+    }
+
+    internal fun dictionarySyncConfiguration(context: Context): Pair<String, String> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_SYNC_URL, "").orEmpty() to
+            readFeatureSecret(context, SYNC_USERNAME_SECRET)
+    }
+
+    internal fun saveDictionarySyncConfiguration(context: Context, url: String, username: String) {
+        writeFeatureSecret(context, SYNC_USERNAME_SECRET, username)
+        check(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_SYNC_URL, url).commit())
+    }
+
+
+    fun loadTypingFeatures(context: Context): TypingFeatures {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val replacements = LinkedHashMap<String, String>()
+        prefs.getString(KEY_TEXT_REPLACEMENTS, null)?.let { raw ->
+            try {
+                val json = JSONObject(raw)
+                json.keys().forEach { shortcut ->
+                    val phrase = json.optString(shortcut)
+                    if (shortcut.isNotBlank() && phrase.isNotBlank()) replacements[shortcut] = phrase
+                }
+            } catch (_: Exception) {
+                // Corrupt preferences must not prevent typing.
+            }
+        }
+        return TypingFeatures(
+            textReplacements = replacements,
+            doubleSpacePeriod = prefs.getBoolean(KEY_DOUBLE_SPACE_PERIOD, true),
+            smartPunctuation = prefs.getBoolean(KEY_SMART_PUNCTUATION, true),
+            keyboardSounds = prefs.getBoolean(KEY_KEYBOARD_SOUNDS, false),
+            oneHandMode = OneHandMode.entries.firstOrNull {
+                it.name == prefs.getString(KEY_ONE_HAND_MODE, null)
+            } ?: OneHandMode.CENTER,
+            phraseSuggestions = prefs.getBoolean(KEY_PHRASE_SUGGESTIONS, true),
+            dictationLanguageTag = prefs.getString(KEY_DICTATION_LANGUAGE, null)
+                ?.takeIf { it.isNotBlank() } ?: Locale.getDefault().toLanguageTag()
+        )
+    }
+
+    fun saveTypingFeatures(context: Context, features: TypingFeatures) {
+        val replacements = JSONObject()
+        features.textReplacements.forEach { (shortcut, phrase) ->
+            if (shortcut.isNotBlank() && phrase.isNotBlank()) replacements.put(shortcut, phrase)
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_TEXT_REPLACEMENTS, replacements.toString())
+            .putBoolean(KEY_DOUBLE_SPACE_PERIOD, features.doubleSpacePeriod)
+            .putBoolean(KEY_SMART_PUNCTUATION, features.smartPunctuation)
+            .putBoolean(KEY_KEYBOARD_SOUNDS, features.keyboardSounds)
+            .putString(KEY_ONE_HAND_MODE, features.oneHandMode.name)
+            .putBoolean(KEY_PHRASE_SUGGESTIONS, features.phraseSuggestions)
+            .putString(KEY_DICTATION_LANGUAGE, features.dictationLanguageTag)
+            .apply()
+    }
+
+    internal fun learningResetGeneration(context: Context): Long =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getLong(KEY_LEARNING_RESET_GENERATION, 0L)
+
+    fun resetLearnedDictionary(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.edit()
+            .remove(KEY_AUTOCORRECT_REJECTED_JSON)
+            .remove(KEY_LEARNED_WORD_COUNTS_JSON)
+            .remove(KEY_LEARNED_BIGRAM_COUNTS_JSON)
+            .remove(KEY_LEARNED_TRIGRAM_COUNTS_JSON)
+            .putLong(KEY_LEARNING_RESET_GENERATION, prefs.getLong(KEY_LEARNING_RESET_GENERATION, 0L) + 1)
+            .commit()
+    }
 
     fun load(context: Context): Pair<BottomKeyMode, BottomKeyMode> {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -683,6 +811,7 @@ object KeyboardModeSettings {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_THEME_MODE, AppThemeMode.SYSTEM.value)
         return when (raw) {
+            AppThemeMode.WALLPAPER.value -> AppThemeMode.WALLPAPER
             AppThemeMode.LIGHT.value -> AppThemeMode.LIGHT
             AppThemeMode.DARK.value -> AppThemeMode.DARK
             AppThemeMode.AMOLED.value,
@@ -701,10 +830,11 @@ object KeyboardModeSettings {
     fun loadFontMode(context: Context): KeyboardFontMode {
         return when (
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getString(KEY_FONT_MODE, KeyboardFontMode.INTER.value)
+                .getString(KEY_FONT_MODE, KeyboardFontMode.GEIST.value)
         ) {
+            KeyboardFontMode.INTER.value -> KeyboardFontMode.INTER
             KeyboardFontMode.ROBOTO.value -> KeyboardFontMode.ROBOTO
-            else -> KeyboardFontMode.INTER
+            else -> KeyboardFontMode.GEIST
         }
     }
 

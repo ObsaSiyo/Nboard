@@ -3,19 +3,19 @@
     <item android:state_enabled="false">
         <shape>
             <solid android:color="?attr/colorKeySpecialBg" />
-            <corners android:radius="22dp" />
+            <corners android:radius="12dp" />
         </shape>
     </item>
     <item android:state_pressed="true">
         <shape>
-            <solid android:color="@color/popup_selected_dark" />
-            <corners android:radius="22dp" />
+            <solid android:color="?attr/colorActionPrimaryPressedBg" />
+            <corners android:radius="12dp" />
         </shape>
     </item>
     <item>
         <shape>
-            <solid android:color="@color/ai_bg" />
-            <corners android:radius="22dp" />
+            <solid android:color="?attr/colorActionPrimaryBg" />
+            <corners android:radius="12dp" />
         </shape>
     </item>
 </selector>

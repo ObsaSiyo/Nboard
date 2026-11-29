@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+- Inline credential suggestions from compatible password managers on Android 11 and newer.
+- A storage-free keyboard for entering passwords before the first unlock after reboot.
+- Text replacements, double-space periods, smart punctuation, local phrase suggestions, and dictionary reset.
+- One-handed layouts, two-dimensional spacebar cursor movement and text selection, editing controls, and optional key sounds.
+- Explicitly downloadable multilingual handwriting, local text scanning from images, and imported stickers.
+- On-device-only dictation with spoken punctuation and guarded English/French editing commands; no cloud speech fallback.
+- An editable OpenPencil design system with Light, Dark, and AMOLED components and shared accessible Android controls.
+
+### Fixed
+- Disabled correction, prediction, swipe, voice, and learning in password fields; respected private-editor learning restrictions.
+- Prevented delayed AI responses from inserting into a different editor or a changed selection.
+- Excluded sensitive clipboard entries from previews/history and handled unavailable clipboard images without crashing.
+- Rejected invalid custom AI endpoints without crashing the keyboard.
+- Excluded credentials, learned text, and clipboard history from backups and device transfers.
+- Preserved installed layouts when writing an imported replacement fails.
+- Reduced dictionary memory use to prevent crashes when restarting the keyboard alongside local input tools.
+
 ## [1.5.1] - 2026-07-28
 
 ### Added

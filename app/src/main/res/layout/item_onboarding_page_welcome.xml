@@ -14,22 +14,22 @@
         android:layout_height="108dp"
         android:layout_marginTop="12dp"
         android:contentDescription="@null"
-        android:src="@drawable/ic_nboard_yellow" />
+        android:src="@drawable/ic_nboard_red" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
-        android:fontFamily="serif"
+        style="@style/TextAppearance.Nboard.Brand"
         android:text="Welcome to Nboard"
         android:textColor="?android:attr/textColorPrimary"
-        android:textSize="21sp" />
+        android:textSize="18sp" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:fontFamily="@font/inter_variable"
+        android:fontFamily="@font/geist_variable"
         android:gravity="center"
         android:text="Clean minimalist keyboard with integrated AI tools"
         android:textColor="?attr/colorKeyText"

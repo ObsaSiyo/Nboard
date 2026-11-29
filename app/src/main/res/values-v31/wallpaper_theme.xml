@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Nboard.Wallpaper" parent="Theme.Nboard">
+        <item name="colorKeyboardBg">@android:color/system_neutral1_50</item>
+        <item name="colorKeyBg">@android:color/system_neutral1_0</item>
+        <item name="colorKeySpecialBg">@android:color/system_neutral1_100</item>
+        <item name="colorKeyText">@android:color/system_neutral1_900</item>
+        <item name="colorSpaceText">@android:color/system_neutral1_700</item>
+        <item name="colorSendBg">@android:color/system_neutral1_100</item>
+        <item name="colorSendText">@android:color/system_neutral1_900</item>
+        <item name="colorActionPrimaryBg">@android:color/system_accent1_600</item>
+        <item name="colorActionPrimaryPressedBg">@android:color/system_accent1_700</item>
+    </style>
+</resources>

@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Nboard" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:fontFamily">@font/geist_variable</item>
+        <item name="fontFamily">@font/geist_variable</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="colorKeyboardBg">@color/keyboard_bg</item>
         <item name="colorKeyBg">@color/key_bg</item>
         <item name="colorKeySpecialBg">@color/key_special_bg</item>
@@ -8,10 +12,16 @@
         <item name="colorSpaceText">@color/space_text</item>
         <item name="colorSendBg">@color/send_bg</item>
         <item name="colorSendText">@color/send_text</item>
-        <item name="colorPopupShadow">@color/popup_shadow</item>
+        <item name="colorActionPrimaryBg">@color/ai_bg</item>
+        <item name="colorActionPrimaryPressedBg">@color/popup_selected_dark</item>
+        <item name="colorActionDisabledText">@color/action_disabled_text</item>
     </style>
 
     <style name="Theme.Nboard.Amoled" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:fontFamily">@font/geist_variable</item>
+        <item name="fontFamily">@font/geist_variable</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="colorKeyboardBg">@color/amoled_keyboard_bg</item>
         <item name="colorKeyBg">@color/amoled_key_bg</item>
         <item name="colorKeySpecialBg">@color/amoled_key_special_bg</item>
@@ -19,6 +29,8 @@
         <item name="colorSpaceText">@color/amoled_space_text</item>
         <item name="colorSendBg">@color/amoled_send_bg</item>
         <item name="colorSendText">@color/amoled_send_text</item>
-        <item name="colorPopupShadow">@color/amoled_popup_shadow</item>
+        <item name="colorActionPrimaryBg">@color/ai_bg</item>
+        <item name="colorActionPrimaryPressedBg">@color/popup_selected_dark</item>
+        <item name="colorActionDisabledText">@color/action_disabled_text</item>
     </style>
 </resources>

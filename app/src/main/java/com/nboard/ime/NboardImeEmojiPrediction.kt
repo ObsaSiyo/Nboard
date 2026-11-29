@@ -16,6 +16,14 @@ import org.json.JSONObject
 import java.util.Locale
 
 internal fun NboardImeService.onEmojiChosen(emoji: String) {
+    featureTextInput?.let {
+        it.commitText(emoji, 1)
+        return
+    }
+    if (languageInput?.type?.invoke(emoji) == true) {
+        recordEmojiUsage(emoji)
+        return
+    }
     currentInputConnection?.commitText(emoji, 1)
     pendingAutoCorrection = null
     refreshAutoShiftFromContextAndRerender()
@@ -33,39 +41,103 @@ internal fun NboardImeService.filterEmojiCandidates(text: Editable?): List<Strin
     }
 }
 
+private data class EmojiRecentRenderSnapshot(val context: Context, val emojis: List<String>)
+
+private data class EmojiSuggestionRenderSnapshot(
+    val context: Context,
+    val query: String,
+    val catalogSize: Int,
+    val recents: List<String>?,
+    val candidates: List<String>
+)
+
+private fun matchesEmojiRecents(recents: Collection<String>, snapshot: List<String>?): Boolean {
+    if (snapshot == null || recents.size != snapshot.size) return false
+    var index = 0
+    for (emoji in recents) {
+        if (emoji != snapshot[index++]) return false
+    }
+    return true
+}
+
 internal fun NboardImeService.renderEmojiGrid() {
     if (!isEmojiGridInitialized()) {
         return
     }
-    emojiRecentColumn.removeAllViews()
 
     val recentColumn = (emojiRecents + DEFAULT_TOP_EMOJIS)
         .distinct()
         .take(3)
-
-    recentColumn.forEachIndexed { index, emoji ->
-        emojiRecentColumn.addView(
-            buildEmojiGridKey(
-                emoji = emoji,
-                widthDp = 52,
-                heightDp = 42,
-                marginEndDp = 0,
-                marginBottomDp = if (index < recentColumn.lastIndex) 4 else 0
+    val rendered = emojiRecentColumn.getTag(R.id.emoji_recent_render_snapshot) as? EmojiRecentRenderSnapshot
+    val contextChanged = rendered?.context !== keyboardUiContext
+    if (contextChanged || rendered?.emojis != recentColumn ||
+        emojiRecentColumn.childCount != recentColumn.size
+    ) {
+        if (contextChanged || emojiRecentColumn.childCount != rendered?.emojis?.size) {
+            emojiRecentColumn.removeAllViews()
+        }
+        recentColumn.forEachIndexed { index, emoji ->
+            if (index < emojiRecentColumn.childCount && rendered?.emojis?.getOrNull(index) == emoji) {
+                return@forEachIndexed
+            }
+            if (index < emojiRecentColumn.childCount) {
+                emojiRecentColumn.removeViewAt(index)
+            }
+            emojiRecentColumn.addView(
+                buildEmojiGridKey(
+                    emoji = emoji,
+                    widthDp = 52,
+                    heightDp = 42,
+                    marginEndDp = 0,
+                    marginBottomDp = if (index < recentColumn.lastIndex) 4 else 0
+                ),
+                index
             )
+        }
+        while (emojiRecentColumn.childCount > recentColumn.size) {
+            emojiRecentColumn.removeViewAt(emojiRecentColumn.childCount - 1)
+        }
+        // The last key's margin changes when the number of recents changes.
+        if (recentColumn.isNotEmpty()) {
+            for (index in 0 until recentColumn.lastIndex) {
+                val params = emojiRecentColumn.getChildAt(index).layoutParams as LinearLayout.LayoutParams
+                val margin = dp(4)
+                if (params.bottomMargin != margin) {
+                    params.bottomMargin = margin
+                    emojiRecentColumn.getChildAt(index).layoutParams = params
+                }
+            }
+            val last = emojiRecentColumn.getChildAt(recentColumn.lastIndex)
+            val params = last.layoutParams as LinearLayout.LayoutParams
+            if (params.bottomMargin != 0) {
+                params.bottomMargin = 0
+                last.layoutParams = params
+            }
+        }
+        emojiRecentColumn.setTag(
+            R.id.emoji_recent_render_snapshot,
+            EmojiRecentRenderSnapshot(keyboardUiContext, recentColumn)
         )
     }
 
     emojiRecentDivider.isVisible = recentColumn.isNotEmpty()
 
-    if (emojiGridLoadedCount <= 0 ||
+    val gridContextChanged = emojiGridRow1.getTag(R.id.emoji_grid_render_context) !== keyboardUiContext
+    if (gridContextChanged || emojiGridLoadedCount <= 0 ||
         emojiGridLoadedCount > allEmojiCatalog.size ||
         emojiGridRow1.childCount == 0 && emojiGridRow2.childCount == 0 && emojiGridRow3.childCount == 0
     ) {
+        val restoreCount = if (gridContextChanged && emojiGridLoadedCount > 0) {
+            emojiGridLoadedCount.coerceAtMost(allEmojiCatalog.size)
+        } else {
+            EMOJI_GRID_INITIAL_BATCH
+        }
         emojiGridRow1.removeAllViews()
         emojiGridRow2.removeAllViews()
         emojiGridRow3.removeAllViews()
         emojiGridLoadedCount = 0
-        appendEmojiGridChunk(EMOJI_GRID_INITIAL_BATCH)
+        emojiGridRow1.setTag(R.id.emoji_grid_render_context, keyboardUiContext)
+        appendEmojiGridChunk(restoreCount)
     }
 }
 
@@ -117,19 +189,53 @@ internal fun NboardImeService.renderEmojiSuggestions() {
     if (!isEmojiMostUsedRowInitialized()) {
         return
     }
-    emojiMostUsedRow.removeAllViews()
+    val row = emojiMostUsedRow
     if (!isEmojiSearchMode) {
+        if (row.childCount != 0) {
+            row.removeAllViews()
+        }
+        row.setTag(R.id.emoji_suggestion_render_snapshot, null)
         return
     }
 
-    val query = emojiSearchInput.text?.toString()?.trim().orEmpty()
-    val candidates = if (query.isBlank()) {
-        (emojiRecents + DEFAULT_TOP_EMOJIS).distinct()
+    val query = emojiSearchInput.text?.toString().orEmpty()
+    val blankQuery = query.isBlank()
+    val snapshot = row.getTag(R.id.emoji_suggestion_render_snapshot) as? EmojiSuggestionRenderSnapshot
+    val candidates = if (snapshot != null && snapshot.query == query &&
+        snapshot.catalogSize == allEmojiCatalog.size &&
+        (!blankQuery || matchesEmojiRecents(emojiRecents, snapshot.recents))
+    ) {
+        snapshot.candidates
     } else {
-        filterEmojiCandidates(emojiSearchInput.text)
-    }.take(MAX_EMOJI_SEARCH_SUGGESTIONS)
-
+        val result = if (blankQuery) {
+            (emojiRecents + DEFAULT_TOP_EMOJIS).distinct()
+        } else {
+            filterEmojiCandidates(emojiSearchInput.text)
+        }.take(MAX_EMOJI_SEARCH_SUGGESTIONS)
+        row.setTag(
+            R.id.emoji_suggestion_render_snapshot,
+            EmojiSuggestionRenderSnapshot(
+                keyboardUiContext, query, allEmojiCatalog.size,
+                if (blankQuery) emojiRecents.toList() else null, result
+            )
+        )
+        result
+    }
+    val rendered = snapshot?.candidates
+    val contextChanged = snapshot?.context !== keyboardUiContext
+    if (!contextChanged && rendered == candidates && row.childCount == candidates.size) {
+        return
+    }
+    if (contextChanged || row.childCount != rendered?.size) {
+        row.removeAllViews()
+    }
     candidates.forEachIndexed { index, emoji ->
+        if (index < row.childCount && !contextChanged && rendered?.getOrNull(index) == emoji) {
+            return@forEachIndexed
+        }
+        if (index < row.childCount) {
+            row.removeViewAt(index)
+        }
         val key = AppCompatButton(this).apply {
             text = emoji
             setAllCaps(false)
@@ -145,7 +251,31 @@ internal fun NboardImeService.renderEmojiSuggestions() {
                 }
             }
         }
-        emojiMostUsedRow.addView(key)
+        row.addView(key, index)
+    }
+    while (row.childCount > candidates.size) {
+        row.removeViewAt(row.childCount - 1)
+    }
+    if (candidates.isNotEmpty()) {
+        val last = row.getChildAt(candidates.lastIndex)
+        val params = last.layoutParams as LinearLayout.LayoutParams
+        if (params.marginEnd != 0) {
+            params.marginEnd = 0
+            last.layoutParams = params
+        }
+        if (candidates.size > 1) {
+            val previous = row.getChildAt(candidates.lastIndex - 1)
+            val previousParams = previous.layoutParams as LinearLayout.LayoutParams
+            val margin = dp(6)
+            if (previousParams.marginEnd != margin) {
+                previousParams.marginEnd = margin
+                previous.layoutParams = previousParams
+            }
+        }
+    }
+    val current = row.getTag(R.id.emoji_suggestion_render_snapshot) as? EmojiSuggestionRenderSnapshot
+    if (current != null && current.context !== keyboardUiContext) {
+        row.setTag(R.id.emoji_suggestion_render_snapshot, current.copy(context = keyboardUiContext))
     }
 }
 
@@ -235,6 +365,7 @@ internal fun NboardImeService.preloadExtendedEmojiCatalog() {
 }
 
 internal fun NboardImeService.recordEmojiUsage(emoji: String) {
+    if (!allowsEditorLearning()) return
     emojiUsageCounts[emoji] = (emojiUsageCounts[emoji] ?: 0) + 1
     emojiRecents.remove(emoji)
     emojiRecents.addFirst(emoji)
@@ -279,6 +410,7 @@ internal fun NboardImeService.loadEmojiUsage() {
 }
 
 internal fun NboardImeService.saveEmojiUsage() {
+    if (!allowsEditorLearning()) return
     val countsJson = JSONObject().apply {
         emojiUsageCounts.forEach { (emoji, count) -> put(emoji, count) }
     }
@@ -291,6 +423,32 @@ internal fun NboardImeService.saveEmojiUsage() {
         .putString(KEY_EMOJI_COUNTS_JSON, countsJson.toString())
         .putString(KEY_EMOJI_RECENTS_JSON, recentsJson.toString())
         .apply()
+}
+
+internal fun NboardImeService.renderPhraseSuggestion() {
+    if (!isVoiceListening && !isVoiceStopping) phraseSuggestionButton?.isVisible = false
+    val features = toolsController ?: return
+    if (!typingFeatures.phraseSuggestions || !allowsEditorPrediction() ||
+        !allowsEditorLearning() || !shouldShowPredictionRow() || featureTextInput != null ||
+        isInputToolPanelOpen() || isVoiceListening || isVoiceStopping
+    ) {
+        features.offerCompletion(null)
+        return
+    }
+    val editor = features.captureEditor()
+    if (editor == null || editor.before.isEmpty() || !editor.before.last().isWhitespace() ||
+        editor.selected.isNotEmpty()
+    ) {
+        features.offerCompletion(null)
+        return
+    }
+    val tokens = extractPredictionTokens(editor.before)
+    val phrase = if (tokens.size >= 2) LearnedPhraseCompletion.suggest(
+        normalizeWord(tokens[tokens.lastIndex - 1]),
+        normalizeWord(tokens.last()),
+        learnedTrigramFrequency
+    ) else null
+    features.offerCompletion(phrase?.let { CompletionOffer(editor, it) })
 }
 
 internal fun NboardImeService.renderPredictionRow() {
@@ -419,7 +577,8 @@ internal fun NboardImeService.setPredictionWords(words: List<String>) {
 }
 
 internal fun NboardImeService.shouldShowPredictionRow(): Boolean {
-    if (!wordPredictionEnabled) {
+    if (!wordPredictionEnabled || !allowsEditorPrediction() || hasInlineAutofillSuggestions() ||
+        isInputToolPanelOpen()) {
         return false
     }
     if (isAiMode || isClipboardOpen || isEmojiMode || isNumbersMode || isGenerating) {

@@ -1,5 +1,6 @@
 package com.nboard.ime.ai
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -39,43 +40,43 @@ class GeminiClient(
         systemInstruction: String?,
         outputCharLimit: Int
     ): Result<String> {
-        val url = "${endpointBaseUrl.trimEnd('/')}/models/$model:generateContent?key=$apiKey"
-        val requestJson = JSONObject()
-            .put(
-                "contents",
-                JSONArray().put(
-                    JSONObject().put(
-                        "parts",
-                        JSONArray().put(JSONObject().put("text", prompt))
+        return try {
+            val url = "${endpointBaseUrl.trimEnd('/')}/models/$model:generateContent?key=$apiKey"
+            val requestJson = JSONObject()
+                .put(
+                    "contents",
+                    JSONArray().put(
+                        JSONObject().put(
+                            "parts",
+                            JSONArray().put(JSONObject().put("text", prompt))
+                        )
                     )
                 )
-            )
-            .put(
-                "generationConfig",
-                JSONObject()
-                    .put("maxOutputTokens", 256)
-            )
-
-        if (!systemInstruction.isNullOrBlank()) {
-            requestJson.put(
-                "system_instruction",
-                JSONObject().put(
-                    "parts",
-                    JSONArray().put(JSONObject().put("text", systemInstruction.trim()))
+                .put(
+                    "generationConfig",
+                    JSONObject()
+                        .put("maxOutputTokens", 256)
                 )
-            )
-        }
 
-        val requestBody = requestJson
-            .toString()
-            .toRequestBody("application/json".toMediaType())
+            if (!systemInstruction.isNullOrBlank()) {
+                requestJson.put(
+                    "system_instruction",
+                    JSONObject().put(
+                        "parts",
+                        JSONArray().put(JSONObject().put("text", systemInstruction.trim()))
+                    )
+                )
+            }
 
-        val request = Request.Builder()
-            .url(url)
-            .post(requestBody)
-            .build()
+            val requestBody = requestJson
+                .toString()
+                .toRequestBody("application/json".toMediaType())
 
-        return try {
+            val request = Request.Builder()
+                .url(url)
+                .post(requestBody)
+                .build()
+
             httpClient.newCall(request).execute().use { response ->
                 val bodyString = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
@@ -110,6 +111,8 @@ class GeminiClient(
 
                 Result.failure(IOException("Gemini response had no text output"))
             }
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
             Result.failure(IOException(error.message ?: "Gemini request error", error))
         }

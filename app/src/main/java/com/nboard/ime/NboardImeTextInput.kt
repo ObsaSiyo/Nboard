@@ -1,8 +1,53 @@
 package com.nboard.ime
 
+import android.os.SystemClock
 import android.view.inputmethod.InputConnection
 import java.text.BreakIterator
 import java.util.Locale
+
+internal fun NboardImeService.reloadTypingFeatureSettings() {
+    typingFeatures = KeyboardModeSettings.loadTypingFeatures(this)
+    typingSession.maxShortcutLength = typingFeatures.textReplacements.keys.maxOfOrNull { it.length } ?: 0
+    syncLearningResetGeneration()
+    typingSession.reset()
+}
+
+internal fun NboardImeService.syncLearningResetGeneration() {
+    val generation = KeyboardModeSettings.learningResetGeneration(this)
+    val previous = typingSession.observedResetGeneration
+    if (previous != null && generation != previous) {
+        learnedWordFrequency.clear()
+        learnedBigramFrequency.clear()
+        learnedTrigramFrequency.clear()
+        rejectedCorrections.clear()
+        learningDirtyUpdates = 0
+        pendingAutoCorrection = null
+        predictionRenderCache = null
+    }
+    typingSession.observedResetGeneration = generation
+}
+
+private fun NboardImeService.cancelDictationBeforeManualInput() {
+    if (isVoiceListening || isVoiceStopping || voiceHasActiveComposition) {
+        stopVoiceInput(forceCancel = true)
+    }
+}
+
+private fun NboardImeService.tryUndoTextReplacement(inputConnection: InputConnection): Boolean {
+    val undo = typingSession.pendingReplacement ?: return false
+    typingSession.pendingReplacement = null
+    if (!allowsEditorCorrection() || !inputConnection.getSelectedText(0).isNullOrEmpty()) return false
+    val committed = undo.replacement + undo.delimiter
+    if (inputConnection.getTextBeforeCursor(committed.length, 0)?.toString() != committed) return false
+    inputConnection.beginBatchEdit()
+    try {
+        inputConnection.deleteSurroundingText(committed.length, 0)
+        inputConnection.commitText(undo.original + undo.delimiter, 1)
+    } finally {
+        inputConnection.endBatchEdit()
+    }
+    return true
+}
 
 internal fun NboardImeService.isShiftActive(): Boolean {
     return manualShiftMode != ShiftMode.OFF || isAutoShiftEnabled
@@ -61,7 +106,7 @@ internal fun NboardImeService.consumeOneShotShiftIfNeeded(committedText: String)
 }
 
 internal fun NboardImeService.refreshAutoShiftFromContext() {
-    if (manualShiftMode != ShiftMode.OFF || isNumbersMode || isEmojiMode || isClipboardOpen || isAiMode) {
+    if (featureTextInput != null || manualShiftMode != ShiftMode.OFF || isNumbersMode || isEmojiMode || isClipboardOpen || isAiMode) {
         isAutoShiftEnabled = false
         return
     }
@@ -107,11 +152,24 @@ internal fun NboardImeService.refreshAutoShiftFromContextAndRerender(forceRerend
     }
     if (isPredictionRowInitialized()) {
         renderPredictionRow()
+        renderPhraseSuggestion()
         setVisibleAnimated(predictionRow, shouldShowPredictionRow() && hasPredictionSuggestions)
     }
 }
 
 internal fun NboardImeService.commitSwipeWord(word: String) {
+    cancelDictationBeforeManualInput()
+    featureTextInput?.let { feature ->
+        val committed = when (manualShiftMode) {
+            ShiftMode.CAPS_LOCK -> word.uppercase(Locale.US)
+            ShiftMode.ONE_SHOT -> word.replaceFirstChar { it.uppercase(Locale.US) }
+            else -> word
+        }
+        feature.commitText("$committed ", 1)
+        if (consumeOneShotShiftIfNeeded(committed)) renderKeyRows()
+        return
+    }
+    typingSession.reset()
     val inputConnection = currentInputConnection ?: return
     val beforeCursor = inputConnection
         .getTextBeforeCursor(PREDICTION_CONTEXT_WINDOW, 0)
@@ -144,6 +202,14 @@ internal fun NboardImeService.commitSwipeWord(word: String) {
 }
 
 internal fun NboardImeService.deleteOneCharacter() {
+    featureTextInput?.let { feature ->
+        if (!feature.getSelectedText(0).isNullOrEmpty()) feature.commitText("", 1)
+        else feature.deleteSurroundingTextInCodePoints(1, 0)
+        return
+    }
+    cancelDictationBeforeManualInput()
+    typingSession.lastSpaceAtMs = 0L
+    typingSession.lastSpaceEditorSessionId = -1L
     pendingAutoInsertedSentenceSpace = false
     if (isAiPromptInputActive()) {
         val editable = aiPromptInput.text
@@ -171,6 +237,17 @@ internal fun NboardImeService.deleteOneCharacter() {
         }
         return
     }
+    if (!isAiMode && !isClipboardOpen && !isEmojiMode && allowsEditorPrediction() &&
+        languageInput?.backspace() == true
+    ) return
+    if (!isAiPromptInputActive() && !isEmojiSearchInputActive()) {
+        val inputConnection = currentInputConnection
+        if (inputConnection != null && tryUndoTextReplacement(inputConnection)) {
+            pendingAutoCorrection = null
+            refreshAutoShiftFromContextAndRerender()
+            return
+        }
+    }
     if (tryRevertLastAutoCorrection()) {
         refreshAutoShiftFromContextAndRerender()
         return
@@ -183,6 +260,7 @@ internal fun NboardImeService.deleteOneCharacter() {
         deletePreviousGrapheme(inputConnection)
     }
     pendingAutoCorrection = null
+    typingSession.pendingReplacement = null
     refreshAutoShiftFromContextAndRerender()
 }
 
@@ -220,6 +298,12 @@ internal fun NboardImeService.previousGraphemeSize(text: String): Int {
 }
 
 internal fun NboardImeService.commitKeyText(text: String) {
+    cancelDictationBeforeManualInput()
+    featureTextInput?.let { feature ->
+        feature.commitText(text, 1)
+        if (consumeOneShotShiftIfNeeded(text)) renderKeyRows()
+        return
+    }
     if (isAiPromptInputActive()) {
         appendPromptText(text)
         return
@@ -228,7 +312,18 @@ internal fun NboardImeService.commitKeyText(text: String) {
         appendEmojiSearchText(text)
         return
     }
+    if (!isAiMode && !isClipboardOpen && !isEmojiMode && allowsEditorPrediction() &&
+        languageInput?.type(text) == true
+    ) {
+        typingSession.pendingReplacement = null
+        pendingAutoCorrection = null
+        typingSession.lastSpaceAtMs = 0L
+        pendingAutoInsertedSentenceSpace = false
+        if (consumeOneShotShiftIfNeeded(text)) renderKeyRows()
+        return
+    }
 
+    typingSession.pendingReplacement = null
     val inputConnection = currentInputConnection ?: return
     val committedChar = text.singleOrNull()
     if (committedChar != null &&
@@ -247,33 +342,62 @@ internal fun NboardImeService.commitKeyText(text: String) {
     }
     pendingAutoInsertedSentenceSpace = false
 
-    val beforeCursorText = inputConnection.getTextBeforeCursor(3, 0)?.toString().orEmpty()
+    val replacementPossible = committedChar != null &&
+        committedChar in " \n.,!?;:" && typingSession.maxShortcutLength > 0
+    val beforeCursorWindow = if (replacementPossible) {
+        maxOf(3, typingSession.maxShortcutLength + 1)
+    } else 3
+    val beforeCursorText = inputConnection.getTextBeforeCursor(beforeCursorWindow, 0)?.toString().orEmpty()
     val previousChar = beforeCursorText.lastOrNull()
     val last2Chars = beforeCursorText.takeLast(2).takeIf { it.length == 2 }
     val nextChar = inputConnection.getTextAfterCursor(1, 0)?.toString()?.firstOrNull()
     val hasSelection = !inputConnection.getSelectedText(0).isNullOrEmpty()
+    val safeTyping = !isAiMode && !isClipboardOpen && !isEmojiMode && allowsEditorCorrection()
+    val now = if (text == " ") SystemClock.uptimeMillis() else 0L
+    val doubleSpace = safeTyping && typingFeatures.doubleSpacePeriod && text == " " &&
+        TypingRules.doubleSpace(beforeCursorText, nextChar, hasSelection,
+            now, typingSession.lastSpaceAtMs, typingSession.lastSpaceEditorSessionId == editorSessionId)
+    typingSession.lastSpaceAtMs = if (safeTyping && text == " " && !hasSelection && !doubleSpace) now else 0L
+    typingSession.lastSpaceEditorSessionId = editorSessionId
+    val replacement = if (safeTyping && !hasSelection && replacementPossible) {
+        TypingRules.replacement(beforeCursorText, committedChar!!, typingFeatures.textReplacements)
+    } else null
+    val smartText = if (safeTyping && typingFeatures.smartPunctuation && !hasSelection && committedChar != null) {
+        TypingRules.punctuation(committedChar, beforeCursorText, nextChar)
+    } else null
     var autoCorrection: AutoCorrectionResult? = null
     var committedSuffix = text
     inputConnection.beginBatchEdit()
     try {
-        if (text.length == 1 && AUTOCORRECT_TRIGGER_DELIMITERS.contains(text[0])) {
-            autoCorrection = applyAutoCorrectionBeforeDelimiter(inputConnection)
-        }
-
-        inputConnection.commitText(text, 1)
-        if (committedChar != null &&
-            !hasSelection &&
-            autoSpaceAfterPunctuationEnabled &&
-            smartTypingBehavior.shouldAutoSpaceAfterChar(
-                char = committedChar,
-                previousChar = previousChar,
-                last2Chars = last2Chars,
-                nextChar = nextChar
-            )
-        ) {
-            inputConnection.commitText(" ", 1)
-            committedSuffix += " "
-            pendingAutoInsertedSentenceSpace = true
+        when {
+            doubleSpace -> {
+                inputConnection.deleteSurroundingText(1, 0)
+                inputConnection.commitText(". ", 1)
+                pendingAutoInsertedSentenceSpace = false
+            }
+            replacement != null -> {
+                inputConnection.deleteSurroundingText(replacement.first.length, 0)
+                inputConnection.commitText(replacement.second + text, 1)
+                typingSession.pendingReplacement = TextReplacementUndo(replacement.first, replacement.second, text)
+            }
+            else -> {
+                if (text.length == 1 && AUTOCORRECT_TRIGGER_DELIMITERS.contains(text[0])) {
+                    autoCorrection = applyAutoCorrectionBeforeDelimiter(inputConnection)
+                }
+                if (smartText == "—") inputConnection.deleteSurroundingText(1, 0)
+                inputConnection.commitText(smartText ?: text, 1)
+                if (committedChar != null && !hasSelection && !doubleSpace &&
+                    autoSpaceAfterPunctuationEnabled &&
+                    smartTypingBehavior.shouldAutoSpaceAfterChar(
+                        char = committedChar, previousChar = previousChar,
+                        last2Chars = last2Chars, nextChar = nextChar
+                    )
+                ) {
+                    inputConnection.commitText(" ", 1)
+                    committedSuffix += " "
+                    pendingAutoInsertedSentenceSpace = true
+                }
+            }
         }
         if (text.length == 1 && AUTOCORRECT_TRIGGER_DELIMITERS.contains(text[0])) {
             learnPredictionFromContext(inputConnection)
@@ -287,10 +411,8 @@ internal fun NboardImeService.commitKeyText(text: String) {
             correctedWord = autoCorrection.correctedWord,
             committedSuffix = committedSuffix
         )
-    } else {
-        null
-    }
-    val consumedOneShot = consumeOneShotShiftIfNeeded(text)
+    } else null
+    val consumedOneShot = consumeOneShotShiftIfNeeded(if (replacement != null) replacement.second else text)
     refreshAutoShiftFromContextAndRerender(consumedOneShot)
 }
 

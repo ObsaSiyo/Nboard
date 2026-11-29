@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="emoji_recent_render_snapshot" type="id" />
+    <item name="emoji_grid_render_context" type="id" />
+    <item name="emoji_suggestion_render_snapshot" type="id" />
+    <item name="recent_clipboard_render_snapshot" type="id" />
+</resources>

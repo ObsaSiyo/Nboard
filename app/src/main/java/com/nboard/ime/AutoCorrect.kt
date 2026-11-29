@@ -24,16 +24,12 @@ class AutoCorrect(
         BILINGUAL
     }
 
-    private data class FrequencyDictionary(
-        val frequencies: Map<String, Int>,
-        val trie: DictionaryTrie
-    ) {
-        fun frequency(word: String): Int = trie.frequency(word) ?: 0
-
-        fun contains(word: String): Boolean = trie.contains(word)
+    private data class FrequencyDictionary(val frequencies: Map<String, Int>) {
+        fun frequency(word: String): Int = frequencies[word] ?: 0
+        fun contains(word: String): Boolean = frequencies.containsKey(word)
 
         companion object {
-            fun empty() = FrequencyDictionary(emptyMap(), DictionaryTrie())
+            val EMPTY = FrequencyDictionary(emptyMap())
         }
     }
 
@@ -48,8 +44,8 @@ class AutoCorrect(
     @Volatile
     private var loaded = false
 
-    private var frenchDictionary: FrequencyDictionary = FrequencyDictionary.empty()
-    private var englishDictionary: FrequencyDictionary = FrequencyDictionary.empty()
+    private var frenchDictionary: FrequencyDictionary = FrequencyDictionary.EMPTY
+    private var englishDictionary: FrequencyDictionary = FrequencyDictionary.EMPTY
 
     private val correctionCache = object : LinkedHashMap<String, String?>(cacheCapacity, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String?>): Boolean {
@@ -72,8 +68,8 @@ class AutoCorrect(
         cacheCapacity = cacheCapacity
     ) {
         synchronized(lock) {
-            frenchDictionary = buildFrequencyDictionary(normalizeFrequencyMap(frenchFrequencies))
-            englishDictionary = buildFrequencyDictionary(normalizeFrequencyMap(englishFrequencies))
+            frenchDictionary = FrequencyDictionary(normalizeFrequencyMap(frenchFrequencies))
+            englishDictionary = FrequencyDictionary(normalizeFrequencyMap(englishFrequencies))
             correctionCache.clear()
             loaded = true
         }
@@ -315,7 +311,7 @@ class AutoCorrect(
     }
 
     private fun loadFrequencyDictionary(path: String): FrequencyDictionary {
-        val appContext = context ?: return FrequencyDictionary.empty()
+        val appContext = context ?: return FrequencyDictionary.EMPTY
         return try {
             val map = HashMap<String, Int>(60_000)
             appContext.assets.open(path).bufferedReader().useLines { lines ->
@@ -351,26 +347,12 @@ class AutoCorrect(
                     map[word] = maxOf(existing, frequency)
                 }
             }
-            buildFrequencyDictionary(map)
+            FrequencyDictionary(map)
         } catch (_: Exception) {
-            FrequencyDictionary.empty()
+            FrequencyDictionary.EMPTY
         }
     }
 
-    private fun buildFrequencyDictionary(frequencies: Map<String, Int>): FrequencyDictionary {
-        if (frequencies.isEmpty()) {
-            return FrequencyDictionary.empty()
-        }
-
-        val trie = DictionaryTrie()
-        frequencies.forEach { (word, frequency) ->
-            trie.insert(word, frequency)
-        }
-        return FrequencyDictionary(
-            frequencies = frequencies,
-            trie = trie
-        )
-    }
 
     private fun normalizeWord(value: String): String {
         return value

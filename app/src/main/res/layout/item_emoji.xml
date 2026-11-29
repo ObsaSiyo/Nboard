@@ -5,6 +5,6 @@
     android:layout_height="52dp"
     android:gravity="center"
     android:background="@drawable/bg_chip"
-    android:fontFamily="@font/inter_variable"
-    android:textSize="24sp"
+    android:fontFamily="@font/geist_variable"
+    android:textSize="18sp"
     android:text="😀" />

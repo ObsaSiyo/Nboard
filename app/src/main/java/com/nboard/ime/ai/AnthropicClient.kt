@@ -1,5 +1,6 @@
 package com.nboard.ime.ai
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -31,30 +32,30 @@ class AnthropicClient(
             )
         }
 
-        val requestJson = JSONObject()
-            .put("model", model.trim())
-            .put("max_tokens", 256)
-            .put(
-                "messages",
-                JSONArray().put(
-                    JSONObject()
-                        .put("role", "user")
-                        .put("content", prompt)
-                )
-            )
-        if (!systemInstruction.isNullOrBlank()) {
-            requestJson.put("system", systemInstruction.trim())
-        }
-
-        val request = Request.Builder()
-            .url(endpointUrl)
-            .header("x-api-key", apiKey.trim())
-            .header("anthropic-version", "2023-06-01")
-            .header("Content-Type", "application/json")
-            .post(requestJson.toString().toRequestBody(JSON_MEDIA_TYPE))
-            .build()
-
         try {
+            val requestJson = JSONObject()
+                .put("model", model.trim())
+                .put("max_tokens", 256)
+                .put(
+                    "messages",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("role", "user")
+                            .put("content", prompt)
+                    )
+                )
+            if (!systemInstruction.isNullOrBlank()) {
+                requestJson.put("system", systemInstruction.trim())
+            }
+
+            val request = Request.Builder()
+                .url(endpointUrl)
+                .header("x-api-key", apiKey.trim())
+                .header("anthropic-version", "2023-06-01")
+                .header("Content-Type", "application/json")
+                .post(requestJson.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+
             httpClient.newCall(request).execute().use { response ->
                 val bodyString = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
@@ -89,6 +90,8 @@ class AnthropicClient(
                 }
                 Result.success(text)
             }
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
             Result.failure(IOException(error.message ?: "Anthropic request error", error))
         }
