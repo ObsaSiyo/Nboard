@@ -147,7 +147,13 @@ class AutoCorrect(
 
     fun correct(word: String, previousWord: String?): String? = correct(word, previousWord, null)
 
-    internal fun correct(word: String, previousWord: String?, touch: TouchCorrection?): String? {
+    /** A language-indicating previous word wins; otherwise the sentence's dominant language decides. */
+    internal fun correct(
+        word: String,
+        previousWord: String?,
+        touch: TouchCorrection?,
+        contextLanguage: KeyboardLanguageMode? = null
+    ): String? {
         ensureLoaded()
 
         val normalizedWord = normalizeWord(word)
@@ -156,7 +162,12 @@ class AutoCorrect(
         }
 
         val activeMode = synchronized(lock) { mode }
-        val hint = languageHint(previousWord)
+        val hint = languageHint(previousWord).takeIf { it != BilingualLanguageHint.UNKNOWN }
+            ?: when (contextLanguage) {
+                KeyboardLanguageMode.FRENCH -> BilingualLanguageHint.FRENCH
+                KeyboardLanguageMode.ENGLISH -> BilingualLanguageHint.ENGLISH
+                else -> BilingualLanguageHint.UNKNOWN
+            }
         val cacheKey = "$activeMode|$hint|${normalizeWord(previousWord.orEmpty())}|$normalizedWord"
 
         synchronized(lock) {

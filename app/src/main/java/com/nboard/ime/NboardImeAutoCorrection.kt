@@ -182,7 +182,9 @@ internal fun NboardImeService.applyAutoCorrectionBeforeDelimiter(inputConnection
     if (suggestion == null) {
         autoCorrectEngine.setModeFromKeyboardMode(keyboardLanguageMode)
         val startNanos = SystemClock.elapsedRealtimeNanos()
-        suggestion = autoCorrectEngine.correct(normalizedSource, previousWord, typingSession.correctionFor(normalizedSource))
+        suggestion = autoCorrectEngine.correct(
+            normalizedSource, previousWord, typingSession.correctionFor(normalizedSource), contextLanguage
+        )
         val elapsedMs = (SystemClock.elapsedRealtimeNanos() - startNanos) / 1_000_000L
         if (elapsedMs > AUTOCORRECT_SLOW_LOG_THRESHOLD_MS) {
             Log.w(TAG, "Autocorrect took ${elapsedMs}ms for '$normalizedSource'")

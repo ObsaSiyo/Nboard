@@ -109,6 +109,19 @@ class AutoCorrectTest {
     }
 
     @Test
+    fun sentenceLanguageBreaksTiesWhenPreviousWordHasNoIndicator() {
+        val engine = AutoCorrect(
+            frenchFrequencies = mapOf("able" to 10_000),
+            englishFrequencies = mapOf("apple" to 5_000),
+            mode = AutoCorrect.AutoCorrectMode.BILINGUAL
+        )
+
+        assertEquals("apple", engine.correct("aple", "red", null, KeyboardLanguageMode.ENGLISH))
+        assertEquals("able", engine.correct("aple", "red", null, KeyboardLanguageMode.FRENCH))
+        assertEquals("apple", engine.correct("aple", "I", null, KeyboardLanguageMode.FRENCH))
+    }
+
+    @Test
     fun sameFrequencyCandidates_useLexicographicTieBreak() {
         val engine = AutoCorrect(
             frenchFrequencies = emptyMap(),
