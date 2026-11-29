@@ -16,7 +16,9 @@ class AutoCorrect(
     private val frenchAssetPath: String = "dictionaries/french_50k.txt",
     private val englishAssetPath: String = "dictionaries/english_50k.txt",
     private val maxEditDistance: Int = 1,
-    private val cacheCapacity: Int = 1200
+    private val cacheCapacity: Int = 1200,
+    private val misspellingsAssetPath: String = "dictionaries/common_misspellings.txt",
+    private val frenchMisspellingsAssetPath: String = "dictionaries/common_misspellings_fr.txt"
 ) {
     enum class AutoCorrectMode {
         FRENCH_ONLY,
@@ -24,9 +26,37 @@ class AutoCorrect(
         BILINGUAL
     }
 
-    private data class FrequencyDictionary(val frequencies: Map<String, Int>) {
+    private class FrequencyDictionary(val frequencies: Map<String, Int>) {
         fun frequency(word: String): Int = frequencies[word] ?: 0
         fun contains(word: String): Boolean = frequencies.containsKey(word)
+
+        /** Most frequent accented/apostrophed spelling for each plain key, e.g. "tres" -> "très". */
+        private val restorations: Map<String, String> by lazy {
+            val best = HashMap<String, String>()
+            frequencies.forEach { (word, frequency) ->
+                val key = plainKey(word)
+                if (key == word) return@forEach
+                val current = best[key]
+                if (current == null || frequency > frequency(current)) best[key] = word
+            }
+            best
+        }
+
+        /**
+         * Restores accents/apostrophes the user did not type. Only plain typed words qualify, and the richer
+         * spelling must be at least [RESTORE_RATIO] times as common, so real words ("tue", "côte") are left alone.
+         */
+        fun restore(word: String): String? {
+            if (plainKey(word) != word) return null
+            val candidate = restorations[word] ?: return null
+            return candidate.takeIf {
+                frequency(it).toLong() >= RESTORE_RATIO.toLong() * frequency(word).coerceAtLeast(1)
+            }
+        }
+
+        fun warmRestorations() {
+            restorations.size
+        }
 
         companion object {
             val EMPTY = FrequencyDictionary(emptyMap())
@@ -46,6 +76,8 @@ class AutoCorrect(
 
     private var frenchDictionary: FrequencyDictionary = FrequencyDictionary.EMPTY
     private var englishDictionary: FrequencyDictionary = FrequencyDictionary.EMPTY
+    private var misspellings: Map<String, String> = emptyMap()
+    private var frenchMisspellings: Map<String, String> = emptyMap()
 
     private val correctionCache = object : LinkedHashMap<String, String?>(cacheCapacity, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String?>): Boolean {
@@ -58,18 +90,24 @@ class AutoCorrect(
         englishFrequencies: Map<String, Int>,
         mode: AutoCorrectMode = AutoCorrectMode.BILINGUAL,
         maxEditDistance: Int = 1,
-        cacheCapacity: Int = 1200
+        cacheCapacity: Int = 1200,
+        misspellings: Map<String, String> = emptyMap(),
+        frenchMisspellings: Map<String, String> = emptyMap()
     ) : this(
         context = null,
         mode = mode,
         frenchAssetPath = "",
         englishAssetPath = "",
         maxEditDistance = maxEditDistance,
-        cacheCapacity = cacheCapacity
+        cacheCapacity = cacheCapacity,
+        misspellingsAssetPath = "",
+        frenchMisspellingsAssetPath = ""
     ) {
         synchronized(lock) {
-            frenchDictionary = FrequencyDictionary(normalizeFrequencyMap(frenchFrequencies))
+            frenchDictionary = FrequencyDictionary(normalizeFrequencyMap(frenchFrequencies)).also { it.warmRestorations() }
             englishDictionary = FrequencyDictionary(normalizeFrequencyMap(englishFrequencies))
+            this.misspellings = misspellings
+            this.frenchMisspellings = frenchMisspellings
             correctionCache.clear()
             loaded = true
         }
@@ -117,7 +155,7 @@ class AutoCorrect(
             }
         }
 
-        val suggestion = when (activeMode) {
+        val suggestion = preCorrect(normalizedWord, activeMode, hint) ?: when (activeMode) {
             AutoCorrectMode.FRENCH_ONLY ->
                 findBestSuggestion(normalizedWord, frenchDictionary, FRENCH_ALPHABET)
 
@@ -135,6 +173,34 @@ class AutoCorrect(
         return result
     }
 
+
+    /** Known misspellings, contractions and accent/apostrophe restoration run before edit-distance search. */
+    private fun preCorrect(word: String, activeMode: AutoCorrectMode, hint: BilingualLanguageHint): String? {
+        val englishFix = misspellings[word]?.takeIf {
+            when (activeMode) {
+                AutoCorrectMode.ENGLISH_ONLY -> true
+                AutoCorrectMode.FRENCH_ONLY -> false
+                // A word that is valid French ("dont") must not become English.
+                AutoCorrectMode.BILINGUAL -> hint != BilingualLanguageHint.FRENCH && !frenchDictionary.contains(word)
+            }
+        }
+        if (englishFix != null) return englishFix
+        val frenchFix = frenchMisspellings[word]?.takeIf {
+            when (activeMode) {
+                AutoCorrectMode.FRENCH_ONLY -> true
+                AutoCorrectMode.ENGLISH_ONLY -> false
+                AutoCorrectMode.BILINGUAL -> hint == BilingualLanguageHint.FRENCH ||
+                    (hint != BilingualLanguageHint.ENGLISH && !englishDictionary.contains(word))
+            }
+        }
+        if (frenchFix != null) return frenchFix
+        val restoreFrench = when (activeMode) {
+            AutoCorrectMode.FRENCH_ONLY -> true
+            AutoCorrectMode.ENGLISH_ONLY -> false
+            AutoCorrectMode.BILINGUAL -> hint == BilingualLanguageHint.FRENCH || !englishDictionary.contains(word)
+        }
+        return if (restoreFrench) frenchDictionary.restore(word) else null
+    }
     private fun correctBilingual(word: String, hint: BilingualLanguageHint): String? {
         if (frenchDictionary.contains(word) || englishDictionary.contains(word)) {
             return null
@@ -303,13 +369,34 @@ class AutoCorrect(
                 return
             }
 
-            frenchDictionary = loadFrequencyDictionary(frenchAssetPath)
+            frenchDictionary = loadFrequencyDictionary(frenchAssetPath).also { it.warmRestorations() }
             englishDictionary = loadFrequencyDictionary(englishAssetPath)
+            misspellings = loadMisspellings(misspellingsAssetPath)
+            frenchMisspellings = loadMisspellings(frenchMisspellingsAssetPath)
             correctionCache.clear()
             loaded = true
         }
     }
 
+
+    private fun loadMisspellings(path: String): Map<String, String> {
+        val appContext = context ?: return emptyMap()
+        if (path.isEmpty()) return emptyMap()
+        return try {
+            val map = HashMap<String, String>(512)
+            appContext.assets.open(path).bufferedReader().useLines { lines ->
+                lines.forEach { line ->
+                    val parts = line.split('\t')
+                    if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
+                        map[normalizeWord(parts[0])] = parts[1].trim()
+                    }
+                }
+            }
+            map
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
     private fun loadFrequencyDictionary(path: String): FrequencyDictionary {
         val appContext = context ?: return FrequencyDictionary.EMPTY
         return try {
@@ -370,6 +457,16 @@ class AutoCorrect(
     companion object {
         private const val MIN_WORD_LENGTH = 2
         private const val MAX_WORD_LENGTH = 24
+        private const val RESTORE_RATIO = 10
+
+        private val COMBINING_MARKS = Regex("\\p{M}+")
+
+        /** Letters without accents, apostrophes or hyphens: "j'ai" and "jai" share one key. */
+        private fun plainKey(word: String): String =
+            java.text.Normalizer.normalize(word, java.text.Normalizer.Form.NFD)
+                .replace(COMBINING_MARKS, "")
+                .replace("œ", "oe").replace("æ", "ae")
+                .filter { it != '\'' && it != '-' }
 
         private val WHITESPACE_REGEX = Regex("\\s+")
         private val WORD_PATTERN = Regex("[a-zàâäæçéèêëîïôöùûüÿœ]+(?:['-][a-zàâäæçéèêëîïôöùûüÿœ]+)*")

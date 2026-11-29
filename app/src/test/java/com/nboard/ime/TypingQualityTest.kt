@@ -28,6 +28,21 @@ class TypingQualityTest {
             }
         }
 
+    private val misspellings: Map<String, String> by lazy {
+        File(dictionaries, "common_misspellings.txt").readLines().map { it.split('\t') }
+            .filter { it.size == 2 }.associate { it[0] to it[1] }
+    }
+
+    private val frenchMisspellings: Map<String, String> by lazy {
+        File(dictionaries, "common_misspellings_fr.txt").readLines().map { it.split('\t') }
+            .filter { it.size == 2 }.associate { it[0] to it[1] }
+    }
+
+    private val cleanEnglishWords by lazy { File(dictionaries, "en_words.txt").readLines().toSet() }
+
+    private fun plain(word: String) = java.text.Normalizer.normalize(word, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").replace("'", "").replace("-", "")
+
     private val englishUnigrams by lazy { unigrams("english_50k.txt") }
     private val frenchUnigrams by lazy { unigrams("french_50k.txt") }
 
@@ -50,7 +65,7 @@ class TypingQualityTest {
         "beacoup" to "beaucoup", "mainenant" to "maintenant", "apres" to "après", "deja" to "déjà",
         "tres" to "très", "francais" to "français", "ecole" to "école", "probleme" to "problème",
         "different" to "différent", "interessant" to "intéressant", "eglise" to "église", "etre" to "être",
-        "aujourdhui" to "aujourd'hui", "parceque" to "parce", "vraimant" to "vraiment", "exemple" to "exemple"
+        "aujourdhui" to "aujourd'hui", "jai" to "j'ai", "vraimant" to "vraiment", "exemple" to "exemple"
     )
 
     private fun accuracy(engine: AutoCorrect, cases: List<Pair<String, String>>): Pair<Double, List<String>> {
@@ -62,7 +77,7 @@ class TypingQualityTest {
     @Test
     fun commonEnglishTyposAreCorrected() {
         val engine = AutoCorrect(frenchFrequencies = emptyMap(), englishFrequencies = clamp(englishUnigrams),
-            mode = AutoCorrect.AutoCorrectMode.ENGLISH_ONLY)
+            mode = AutoCorrect.AutoCorrectMode.ENGLISH_ONLY, misspellings = misspellings)
         val (score, misses) = accuracy(engine, englishTypos)
         println("English typo accuracy ${"%.2f".format(score)} misses=$misses")
         assertTrue("English accuracy $score, misses=$misses", score >= BASELINE_ENGLISH)
@@ -71,7 +86,7 @@ class TypingQualityTest {
     @Test
     fun commonFrenchTyposAreCorrected() {
         val engine = AutoCorrect(frenchFrequencies = clamp(frenchUnigrams), englishFrequencies = emptyMap(),
-            mode = AutoCorrect.AutoCorrectMode.FRENCH_ONLY)
+            mode = AutoCorrect.AutoCorrectMode.FRENCH_ONLY, frenchMisspellings = frenchMisspellings)
         val (score, misses) = accuracy(engine, frenchTypos)
         println("French typo accuracy ${"%.2f".format(score)} misses=$misses")
         assertTrue("French accuracy $score, misses=$misses", score >= BASELINE_FRENCH)
@@ -80,12 +95,47 @@ class TypingQualityTest {
     @Test
     fun frequentCorrectWordsAreNeverChanged() {
         val engine = AutoCorrect(frenchFrequencies = clamp(frenchUnigrams), englishFrequencies = clamp(englishUnigrams),
-            mode = AutoCorrect.AutoCorrectMode.BILINGUAL)
+            mode = AutoCorrect.AutoCorrectMode.BILINGUAL, misspellings = misspellings,
+            frenchMisspellings = frenchMisspellings)
         val changed = (englishUnigrams.entries.sortedByDescending { it.value }.take(3_000).map { it.key } +
             frenchUnigrams.entries.sortedByDescending { it.value }.take(3_000).map { it.key })
             .filter { Regex("[a-zà-ÿœ]{2,}('[a-zà-ÿ]+)?").matches(it) }
+            .filter { it !in misspellings && it !in frenchMisspellings } // intentional, covered by list tests
             .filter { engine.correct(it, null) != null }
-        assertTrue("Correct words were rewritten: ${changed.take(20)}", changed.isEmpty())
+        // Dictionary artifacts typed without accents ("etre", "etait") may be restored, but never a word the
+        // user typed with accents, and never into something that is not the same word.
+        val wrong = changed.filter { typed -> plain(typed) != typed || plain(engine.correct(typed, null)!!) != typed }
+        assertTrue("Correct words were rewritten: ${wrong.take(20)}", wrong.isEmpty())
+        assertTrue("Too many accent restorations: ${changed.size}", changed.size <= 60)
+    }
+
+    @Test
+    fun misspellingListOnlyContainsNonWordsAndContractionFixes() {
+        val unsafe = misspellings.filter { (typo, fix) ->
+            // A real, common word must never be listed unless the fix is a contraction ("dont" -> "don't").
+            val common = (englishUnigrams[typo] ?: 0L) > 5_000L || (frenchUnigrams[typo] ?: 0L) > 50_000L
+            common && !fix.contains('\'')
+        }
+        assertTrue("Common words listed as misspellings: ${unsafe.keys}", unsafe.isEmpty())
+        val unknownFixes = misspellings.values.filter { fix ->
+            fix.split(' ').any { it !in englishUnigrams && it !in cleanEnglishWords && !it.contains('\'') }
+        }
+        assertTrue("Fixes that are not dictionary words: $unknownFixes", unknownFixes.isEmpty())
+    }
+
+    @Test
+    fun frenchWordsAreNotTurnedIntoEnglishContractions() {
+        val engine = AutoCorrect(frenchFrequencies = clamp(frenchUnigrams), englishFrequencies = clamp(englishUnigrams),
+            mode = AutoCorrect.AutoCorrectMode.BILINGUAL, misspellings = misspellings,
+            frenchMisspellings = frenchMisspellings)
+        assertTrue(engine.correct("dont", null) == null)
+        assertTrue(engine.correct("dont", "je") == null)
+        assertTrue(engine.correct("didnt", "i") == "didn't")
+        assertTrue(engine.correct("nest", null) == null)
+        assertTrue(engine.correct("jen", null) == null)
+        assertTrue(engine.correct("nest", "the") == null)
+        assertTrue(engine.correct("nest", "je") == "n'est")
+        assertTrue(engine.correct("jen", "je") == "j'en")
     }
 
     @Test
@@ -113,11 +163,9 @@ class TypingQualityTest {
     }
 
     private companion object {
-        // Measured baselines; raise them as the engine improves, never lower them to hide a regression.
-        // English misses today: the 50k list contains common misspellings (seperate, occured, helo, ...) as words.
-        // French misses today: accent restoration (apres, deja, tres, ecole, ...) is not handled.
-        const val BASELINE_ENGLISH = 0.67
-        const val BASELINE_FRENCH = 0.40
+        // Keep thresholds below measured results while still catching meaningful regressions.
+        const val BASELINE_ENGLISH = 0.95
+        const val BASELINE_FRENCH = 0.90
         const val BASELINE_NEXT_WORD = 0.94
     }
 }
