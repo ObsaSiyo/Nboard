@@ -123,6 +123,15 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.requestApplyInsets(content)
     }
 
+    /** `package:none` opens the preferred-service picker (Google, other managers) instead of a confirmation for one app. */
+    private fun openAutofillServicePicker() {
+        try {
+            startActivity(Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, android.net.Uri.parse("package:none")))
+        } catch (_: android.content.ActivityNotFoundException) {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
+    }
+
     private fun bindActions() {
         findViewById<View>(R.id.typingFeaturesRow).setOnClickListener {
             startActivity(Intent(this, TypingPreferencesActivity::class.java))
@@ -130,6 +139,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.makeDefaultRow).setOnClickListener {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
         }
+
+        findViewById<View>(R.id.autofillServiceRow).setOnClickListener { openAutofillServicePicker() }
 
         findViewById<View>(R.id.replayOnboardingRow).setOnClickListener {
             startActivity(Intent(this, OnboardingActivity::class.java).apply {
