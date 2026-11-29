@@ -384,7 +384,9 @@ internal object KeyboardFeatureComposition {
                         generate = { endpoint, model, prompt, key ->
                             generateStickerFromProvider(service, imageHttp, endpoint, model, prompt, key)
                         },
-                        saveLibrary = { saveStickerToLibrary(service, it) },
+                        saveLibrary = { preview, emoji ->
+                            saveStickerToLibrary(service, preview).also { StickerTags.tag(service, it, emoji) }
+                        },
                         deleteTemporary = { withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { deleteStickerTemporary(service, it) } }
                     )
                     lateinit var dispatch: (StickerCreationAction) -> Unit
@@ -518,7 +520,7 @@ internal object KeyboardFeatureComposition {
         override fun insertSticker(file: File): Boolean =
             service.commitRecentClipboardImage(StickerStore.uriFor(service, file), "image/png")
         override fun listStickers(): List<File> = StickerStore.list(service)
-        override fun deleteSticker(file: File): Boolean = StickerStore.remove(file)
+        override fun deleteSticker(file: File): Boolean = StickerStore.remove(file).also { if (it) StickerTags.forget(service, file) }
         override fun message(text: String) = service.toast(text)
         override fun refreshKeyboard() = service.refreshUi()
 

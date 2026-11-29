@@ -253,6 +253,7 @@ class NboardImeService : InputMethodService() {
     internal var latestClipboardDismissed = false
     internal var recentClipboardExpiryJob: Job? = null
     internal var hasPredictionSuggestions = false
+    internal var stickerSuggestion: java.io.File? = null
     internal var predictionRenderCache: PredictionRenderCache? = null
     internal val swipeLetterKeyByView = LinkedHashMap<View, String>()
     internal var activeSwipeTypingSession: SwipeTypingSession? = null
@@ -1135,7 +1136,7 @@ class NboardImeService : InputMethodService() {
             commitWordPrediction(predictionWord1Button.text?.toString().orEmpty())
         }
         bindPressAction(predictionWord2Button) {
-            commitWordPrediction(predictionWord2Button.text?.toString().orEmpty())
+            if (!commitStickerSuggestion()) commitWordPrediction(predictionWord2Button.text?.toString().orEmpty())
         }
         bindPressAction(predictionWord3Button) {
             commitWordPrediction(predictionWord3Button.text?.toString().orEmpty())

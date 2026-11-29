@@ -20,7 +20,7 @@ internal data class StickerCreationPorts(
     val renderAvatar: suspend (StickerAvatar) -> File,
     val renderEmoji: suspend (String, String) -> File,
     val generate: suspend (String, String, String, String) -> File,
-    val saveLibrary: suspend (File) -> File,
+    val saveLibrary: suspend (File, List<String>) -> File,
     val deleteTemporary: suspend (File) -> Unit
 )
 
@@ -73,7 +73,7 @@ internal suspend fun runStickerCreationEffect(effect: StickerCreationEffect, por
         is StickerCreationEffect.SavePreview -> {
             try {
                 if (!ports.isCurrent(effect.id)) return StickerCreationAction.Saved(effect.id, null)
-                ports.saveLibrary(effect.file)
+                ports.saveLibrary(effect.file, effect.emoji)
                 StickerCreationAction.Saved(effect.id, null)
             } catch (e: CancellationException) { throw e } catch (_: Exception) {
                 StickerCreationAction.Saved(effect.id, "Could not save sticker")

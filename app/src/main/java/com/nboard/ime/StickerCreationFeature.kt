@@ -73,7 +73,7 @@ internal sealed interface StickerCreationEffect {
     data class SaveConfiguration(val id: Long, val endpoint: String, val model: String, val newKey: String?) : StickerCreationEffect {
         override fun toString(): String = "SaveConfiguration(id=$id, [redacted])"
     }
-    data class SavePreview(val id: Long, val file: File) : StickerCreationEffect
+    data class SavePreview(val id: Long, val file: File, val emoji: List<String> = emptyList()) : StickerCreationEffect
     data class InsertPreview(val id: Long, val file: File) : StickerCreationEffect
     data class DeletePreview(val file: File) : StickerCreationEffect
 }
@@ -151,7 +151,10 @@ internal fun reduceStickerCreation(
         replaceStickerPreview(state, state.copy(preview = action.file, busy = false, status = action.error ?: "Preview ready. Save or insert explicitly."))
     StickerCreationAction.Save -> if (state.preview == null || state.busy) FeatureTransition(state) else {
         val next = nextStickerRequest(state).copy(busy = true)
-        FeatureTransition(next, listOf(StickerCreationEffect.SavePreview(next.requestId, state.preview)))
+        FeatureTransition(next, listOf(StickerCreationEffect.SavePreview(
+            next.requestId, state.preview,
+            if (state.mode == StickerCreationMode.EMOJI_MIX) listOf(state.firstEmoji, state.secondEmoji) else emptyList()
+        )))
     }
     is StickerCreationAction.Saved -> FeatureTransition(if (action.id == state.requestId) state.copy(busy = false, status = action.error ?: "Saved to Stickers") else state)
     StickerCreationAction.Insert -> if (state.preview == null || state.busy) FeatureTransition(state) else {

@@ -470,6 +470,14 @@ internal fun NboardImeService.renderPredictionRow() {
         .getTextBeforeCursor(PREDICTION_CONTEXT_WINDOW, 0)
         ?.toString()
         .orEmpty()
+    val sticker = trailingEmoji(beforeCursor)?.let { emoji ->
+        stickersTaggedWith(StickerTags.load(this), emoji, StickerStore.list(this)).firstOrNull()
+    }
+    stickerSuggestion = sticker
+    if (sticker != null) {
+        setPredictionWords(listOf(STICKER_SUGGESTION_LABEL))
+        return
+    }
     val contextKey = predictionRenderContextKey(beforeCursor)
     predictionRenderCache?.let { cache ->
         if (cache.contextKey == contextKey) {
@@ -992,4 +1000,18 @@ internal fun NboardImeService.extractPredictionSentenceContext(beforeCursor: Str
     )
     val startIndex = if (lastBoundary >= 0) lastBoundary + 1 else 0
     return beforeCursor.substring(startIndex).trimStart()
+}
+
+internal const val STICKER_SUGGESTION_LABEL = "Send sticker"
+
+/** True when the center chip was a sticker suggestion and it was inserted. */
+internal fun NboardImeService.commitStickerSuggestion(): Boolean {
+    val sticker = stickerSuggestion ?: return false
+    if (predictionWord2Button.text?.toString() != STICKER_SUGGESTION_LABEL) return false
+    stickerSuggestion = null
+    val inserted = runCatching { commitRecentClipboardImage(StickerStore.uriFor(this, sticker), "image/png") }.getOrDefault(false)
+    if (!inserted) toast("This app does not accept stickers")
+    predictionRenderCache = null
+    renderPredictionRow()
+    return true
 }
