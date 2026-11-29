@@ -1,6 +1,6 @@
 # Nboard
 
-![Version](https://img.shields.io/badge/version-1.5.1-C52228)
+![Source version](https://img.shields.io/badge/source%20version-1.5.1-C52228)
 ![Android](https://img.shields.io/badge/android-8.0%2B%20(API%2026)-grey)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-lightgrey)
 
@@ -13,11 +13,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/MathieuDvv/Nboard/releases">Download APK</a>
+  <a href="https://github.com/ObsaSiyo/Nboard/releases">Fork releases</a>
   ·
-  <a href="https://github.com/MathieuDvv/Nboard/releases/latest">Download Latest Release</a>
+  <a href="#build-locally">Build the APK</a>
   ·
-  <a href="#build-locally">Build Locally</a>
+  <a href="#package-and-installation">Package &amp; installation</a>
   ·
   <a href="#features">Features</a>
   ·
@@ -174,26 +174,24 @@ These files increase APK size, but they keep correction/prediction fast and on-d
 
 Bundled OCR models also increase APK size. Handwriting language models use additional storage only after an explicit download.
 
-## Support Development
+## Contributors and support
 
-If you want to support Nboard development:
+- [Obsa-Siyo (@ObsaSiyo)](https://github.com/ObsaSiyo) — fork maintainer and current design/feature development.
+- [@MathieuDvv](https://github.com/MathieuDvv) — original Nboard creator and upstream maintainer.
 
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/dotslimy)
+[Support the original creator on Ko-fi](https://ko-fi.com/dotslimy).
 
-## Install APK (GitHub Releases)
+## Package and installation
 
-1. Open [Releases](https://github.com/MathieuDvv/Nboard/releases).
-2. Download the latest assets (`.apk` + source `.zip`).
-3. Install on device:
+The Android application ID is `com.nboard.ime` (`:app` module, source version `1.5.1`, Android 8.0 / API 26 minimum). [Fork releases](https://github.com/ObsaSiyo/Nboard/releases) are the place for fork APKs **when published**. There is currently no published fork release or APK asset; the [upstream v1.5.1 APK](https://github.com/MathieuDvv/Nboard/releases/tag/v1.5.1) does **not** include this fork's changes. No GitHub Packages publishing workflow is configured for this Android app.
+
+To install this fork now, [build the debug APK locally](#build-locally), then run:
 
 ```bash
-adb install -r path/to/NBoard-v1.5.1-release.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-4. On Android, enable **Nboard** in keyboard settings.
-5. Select **Nboard** as your current keyboard.
-
-Minimum Android version: **Android 8.0 (API 26)**.
+Enable **Nboard** in Android keyboard settings and select it as the current keyboard. If an existing Nboard install uses a different signing key, Android may require uninstalling it first; uninstalling clears app-local data.
 
 ## Build Locally
 
@@ -215,11 +213,7 @@ APK output:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Install debug APK:
-
-```bash
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
+Install the locally built debug APK with the command in [Package and installation](#package-and-installation).
 
 ## Project Structure
 
@@ -288,13 +282,13 @@ Nboard preserves provider ordering, supports a scrollable suggestion strip, and 
 
 ## Roadmap
 
-Feature availability and priorities are tracked in [GitHub Issues](https://github.com/ObsaSiyo/Nboard/issues); GIF search is already included.
+For this fork, use [pull requests](https://github.com/ObsaSiyo/Nboard/pulls) to propose features or follow [releases](https://github.com/ObsaSiyo/Nboard/releases) for published updates. GIF search is already included.
 
 ## Contributing & Feedback
 
 - Contribution guidelines: [`CONTRIBUTING.md`](CONTRIBUTING.md)
 - For bug fixes and feature PRs, read the scope and acceptance rules before starting work.
-- Bug reports: [GitHub Issues](https://github.com/MathieuDvv/Nboard/issues)
+- Fork-specific bug reports: GitHub Issues are currently disabled on this fork; use a [pull request](https://github.com/ObsaSiyo/Nboard/pulls) or contact [@ObsaSiyo](https://github.com/ObsaSiyo).
 - Feedback from real typing usage is very useful and helps prioritize improvements.
 
 ## Troubleshooting
@@ -311,9 +305,9 @@ Feature availability and priorities are tracked in [GitHub Issues](https://githu
 - **Swipe typing not working**
   - Swipe Typing is still beta.
   - Make sure it is enabled in settings.
-  - Update to the latest release and retry.
+  - Install a newer fork APK when one is published, or [build the current source](#build-locally).
 - **App crashes**
-  - Please report with steps and device info in [GitHub Issues](https://github.com/MathieuDvv/Nboard/issues).
+  - For fork-specific problems, contact [@ObsaSiyo](https://github.com/ObsaSiyo); GitHub Issues are currently disabled on the fork.
 
 ## Notes
 
@@ -325,4 +319,4 @@ Feature availability and priorities are tracked in [GitHub Issues](https://githu
 
 Licensed under **AGPL-3.0** — see [`LICENSE`](LICENSE).
 
-Free for personal use. For commercial licensing inquiries, contact: `mathieu.davinha83@gmail.com`.
+Commercial use is permitted under AGPL-3.0; alternative licensing requires permission from the relevant copyright holders.
