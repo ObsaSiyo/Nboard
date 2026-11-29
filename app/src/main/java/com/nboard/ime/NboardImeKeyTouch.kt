@@ -16,6 +16,7 @@ import android.widget.TextView
 import androidx.appcompat.widget.AppCompatButton
 import androidx.appcompat.widget.AppCompatImageButton
 import androidx.core.view.ViewCompat
+import java.util.WeakHashMap
 
 internal class IconPresentation(
     val theme: android.content.Context,
@@ -222,6 +223,7 @@ internal fun NboardImeService.setIcon(button: ImageButton, drawableRes: Int, tin
     val drawable = uiDrawable(drawableRes)?.mutate() ?: return
     drawable.setTint(uiColor(resolvedTint))
     button.setImageDrawable(drawable)
+    describeIcon(button, button.resources.getResourceEntryName(drawableRes))
     button.scaleType = ImageView.ScaleType.CENTER_INSIDE
     button.setPadding(dp(8), dp(8), dp(8), dp(8))
     iconPresentations[button] = IconPresentation(keyboardUiContext, drawableRes, resolvedTint)
@@ -282,6 +284,25 @@ internal fun NboardImeService.configureKeyTouch(
         }
         onTap()
     }
+
+    // Screen readers activate keys with accessibility actions instead of raw touches.
+    ViewCompat.setAccessibilityDelegate(view, object : androidx.core.view.AccessibilityDelegateCompat() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: androidx.core.view.accessibility.AccessibilityNodeInfoCompat) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            if (longPressAction != null) info.addAction(androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_LONG_CLICK)
+        }
+
+        override fun performAccessibilityAction(host: View, action: Int, args: android.os.Bundle?): Boolean = when {
+            !host.isEnabled -> super.performAccessibilityAction(host, action, args)
+            action == androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_CLICK -> { tap(); true }
+            action == androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_LONG_CLICK && longPressAction != null -> {
+                val where = IntArray(2).also(host::getLocationOnScreen)
+                longPressAction.invoke(host, where[0] + host.width / 2f, where[1] + host.height / 2f)
+                true
+            }
+            else -> super.performAccessibilityAction(host, action, args)
+        }
+    })
 
     view.setOnTouchListener { touchedView, event ->
         if (!touchedView.isEnabled) {
@@ -523,5 +544,26 @@ internal fun NboardImeService.flattenView(view: View) {
     if (view is TextView) {
         view.includeFontPadding = false
         view.setShadowLayer(0f, 0f, 0f, 0)
+    }
+}
+
+private val generatedDescriptions = WeakHashMap<ImageButton, String>()
+
+/** Spoken name for an icon-only key, derived from its drawable; explicit descriptions are kept. */
+internal fun iconDescription(entryName: String): String {
+    val core = entryName.removePrefix("ic_").removeSuffix("_lucide").removeSuffix("_custom")
+    return when (core) {
+        "delete", "backspace" -> "Delete"
+        "corner_down_left" -> "Enter"
+        else -> if (core.startsWith("shift") || core.startsWith("arrow_big_up")) "Shift" else core.replace('_', ' ').replaceFirstChar { it.uppercase() }
+    }
+}
+
+private fun describeIcon(button: ImageButton, entryName: String) {
+    val current = button.contentDescription?.toString()
+    if (current.isNullOrBlank() || current == generatedDescriptions[button]) {
+        val generated = iconDescription(entryName)
+        button.contentDescription = generated
+        generatedDescriptions[button] = generated
     }
 }
