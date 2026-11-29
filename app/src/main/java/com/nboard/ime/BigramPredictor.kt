@@ -1,6 +1,11 @@
 package com.nboard.ime
 
 import android.content.Context
+import android.util.Log
+import java.io.File
+import java.io.FileOutputStream
+import java.io.RandomAccessFile
+import java.nio.channels.FileChannel
 import java.util.LinkedHashMap
 import java.util.Locale
 
@@ -34,7 +39,8 @@ class BigramPredictor(
         val unigrams: Map<String, Long>,
         val topUnigrams: List<FrequencyEntry>,
         val topUnigramsByFirst: Map<Char, List<FrequencyEntry>>,
-        val bigramsByPrevious: Map<String, List<FrequencyEntry>>
+        val bigramsByPrevious: Map<String, List<FrequencyEntry>>,
+        val mappedBigrams: MappedBigramDictionary? = null
     ) {
         fun topUnigramMatches(prefix: String, limit: Int): List<FrequencyEntry> {
             val normalizedPrefix = normalizeToken(prefix)
@@ -66,6 +72,10 @@ class BigramPredictor(
                 return emptyList()
             }
 
+            mappedBigrams?.let { mapped ->
+                return mapped.topMatches(previous, normalizeToken(prefix), limit)
+                    .map { FrequencyEntry(it.first, it.second) }
+            }
             val normalizedPrefix = normalizeToken(prefix)
             val source = bigramsByPrevious[previous].orEmpty()
             if (source.isEmpty()) {
@@ -336,20 +346,29 @@ class BigramPredictor(
 
             val frenchUnigrams = loadFrequencyAsset(frenchUnigramAssetPath)
             val englishUnigrams = loadFrequencyAsset(englishUnigramAssetPath)
-            val frenchBigrams = loadBigramAsset(frenchBigramAssetPath)
-            val englishBigrams = loadBigramAsset(englishBigramAssetPath)
+            val frenchBigrams = loadMappedBigramAsset(frenchBigramAssetPath)
+            val englishBigrams = loadMappedBigramAsset(englishBigramAssetPath)
 
-            frenchModel = buildLanguageModel(frenchUnigrams, frenchBigrams)
-            englishModel = buildLanguageModel(englishUnigrams, englishBigrams)
+            frenchModel = buildLanguageModel(
+                frenchUnigrams,
+                if (frenchBigrams == null) loadBigramAsset(frenchBigramAssetPath) else emptyMap(),
+                frenchBigrams
+            )
+            englishModel = buildLanguageModel(
+                englishUnigrams,
+                if (englishBigrams == null) loadBigramAsset(englishBigramAssetPath) else emptyMap(),
+                englishBigrams
+            )
             loaded = true
         }
     }
 
     private fun buildLanguageModel(
         unigramFrequencies: Map<String, Long>,
-        bigramFrequencies: Map<String, Map<String, Long>>
+        bigramFrequencies: Map<String, Map<String, Long>>,
+        mappedBigrams: MappedBigramDictionary? = null
     ): LanguageModel {
-        if (unigramFrequencies.isEmpty() && bigramFrequencies.isEmpty()) {
+        if (unigramFrequencies.isEmpty() && bigramFrequencies.isEmpty() && mappedBigrams == null) {
             return LanguageModel.empty()
         }
 
@@ -386,7 +405,8 @@ class BigramPredictor(
             unigrams = unigramFrequencies,
             topUnigrams = topUnigrams,
             topUnigramsByFirst = byFirst.mapValues { it.value.toList() },
-            bigramsByPrevious = sortedBigrams
+            bigramsByPrevious = sortedBigrams,
+            mappedBigrams = mappedBigrams
         )
     }
 
@@ -416,6 +436,49 @@ class BigramPredictor(
                 frequencies
             } ?: emptyMap()
         }.getOrElse { emptyMap() }
+    }
+
+    private fun loadMappedBigramAsset(path: String): MappedBigramDictionary? {
+        if (path.isBlank()) return null
+        val appContext = context ?: return null
+        return try {
+            val target = synchronized(EXTRACTION_LOCK) {
+                val directory = File(appContext.noBackupFilesDir, "bigram-dictionaries")
+                if (!directory.isDirectory && !directory.mkdirs()) {
+                    throw java.io.IOException("Cannot create bigram directory: $directory")
+                }
+                // Bump this version when packaged dictionary contents change.
+                val file = File(directory, "${path.substringAfterLast('/')}.$BIGRAM_FILE_VERSION")
+                if (!file.isFile || file.length() == 0L) {
+                    val temporary = File.createTempFile("bigram-", ".tmp", directory)
+                    try {
+                        appContext.assets.open(path).use { input ->
+                            FileOutputStream(temporary).use { output ->
+                                input.copyTo(output)
+                                output.fd.sync()
+                            }
+                        }
+                        if (!temporary.renameTo(file)) {
+                            throw java.io.IOException("Cannot install bigram dictionary: $file")
+                        }
+                    } finally {
+                        temporary.delete()
+                    }
+                }
+                file
+            }
+            RandomAccessFile(target, "r").use { file ->
+                file.channel.use { channel ->
+                    if (channel.size() > Int.MAX_VALUE || channel.size() == 0L) {
+                        throw java.io.IOException("Invalid bigram dictionary size: $target")
+                    }
+                    MappedBigramDictionary(channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size()))
+                }
+            }
+        } catch (failure: Exception) {
+            Log.w(TAG, "Mapping $path failed; falling back to parsed dictionary", failure)
+            null
+        }
     }
 
     private fun loadBigramAsset(path: String): Map<String, Map<String, Long>> {
@@ -449,7 +512,10 @@ class BigramPredictor(
                 }
                 bigrams.mapValues { it.value.toMap() }
             } ?: emptyMap()
-        }.getOrElse { emptyMap() }
+        }.getOrElse { failure ->
+            Log.e(TAG, "Loading fallback bigram dictionary $path failed", failure)
+            emptyMap()
+        }
     }
 
     private fun languageHint(previousWord: String): BigramLanguageHint {
@@ -468,7 +534,10 @@ class BigramPredictor(
         private const val MAX_PREDICTIONS = 3
         private const val MAX_LANGUAGE_CANDIDATES = 120
         private const val MAX_WORD_LENGTH = 32
+        private val EXTRACTION_LOCK = Any()
         private const val MAX_INPUT_LENGTH = 24
+        private const val TAG = "BigramPredictor"
+        private const val BIGRAM_FILE_VERSION = "v1"
         private val WHITESPACE_REGEX = Regex("\\s+")
 
         private val FRENCH_INDICATORS = setOf(
