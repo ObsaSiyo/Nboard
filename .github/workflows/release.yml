@@ -31,9 +31,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
       - name: Install Android SDK components
-        run: sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0'
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true; "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-35' 'build-tools;35.0.0'
       - name: Build and verify signed APK
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.NBOARD_RELEASE_KEYSTORE_BASE64 }}
