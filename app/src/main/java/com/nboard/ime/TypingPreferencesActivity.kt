@@ -92,6 +92,7 @@ class TypingPreferencesActivity : AppCompatActivity() {
         }
         addButton("Add text replacement") { editReplacement(null) }
         addButton("Personal dictionary") { startActivity(android.content.Intent(this, PersonalDictionaryActivity::class.java)) }
+        addButton("Corrections per app") { startActivity(android.content.Intent(this, AppCorrectionsActivity::class.java)) }
         addButton("Reset options") { chooseResets() }
         rows.addView(NboardUi.label(this,
             "Use Handwrite → Download model, or Voice model in the keyboard toolbar, to request language downloads. Handwriting and image recognition run locally using ML Kit, which collects SDK diagnostic and usage metadata; it does not upload the ink or image content."))

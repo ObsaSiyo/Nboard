@@ -108,7 +108,8 @@ internal fun NboardImeService.isAiAllowedInCurrentContext(): Boolean =
 
 internal fun NboardImeService.allowsEditorCorrection(): Boolean {
     val info = currentInputEditorInfo ?: return false
-    return isUserStorageUnlocked() && EditorInputPolicy.allowsCorrection(info.inputType)
+    return isUserStorageUnlocked() && EditorInputPolicy.allowsCorrection(info.inputType) &&
+        info.packageName !in correctionsOffPackages
 }
 
 internal fun NboardImeService.allowsEditorPrediction(): Boolean {

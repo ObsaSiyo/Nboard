@@ -34,6 +34,7 @@
 
         <activity android:name=".TypingPreferencesActivity" android:exported="false" />
         <activity android:name=".PersonalDictionaryActivity" android:exported="false" />
+        <activity android:name=".AppCorrectionsActivity" android:exported="false" />
         <activity android:name=".MediaInputActivity" android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -254,6 +254,7 @@ class NboardImeService : InputMethodService() {
     internal var recentClipboardExpiryJob: Job? = null
     internal var hasPredictionSuggestions = false
     internal var stickerSuggestion: java.io.File? = null
+    internal var correctionsOffPackages: Set<String> = emptySet()
     internal var predictionRenderCache: PredictionRenderCache? = null
     internal val swipeLetterKeyByView = LinkedHashMap<View, String>()
     internal var activeSwipeTypingSession: SwipeTypingSession? = null
@@ -418,6 +419,8 @@ class NboardImeService : InputMethodService() {
         inlineAutofill?.startInputView()
         updateSmartTypingBehavior(info)
         reloadTypingSettings()
+        if (!EditorInputPolicy.isPassword(info?.inputType ?: 0)) AppCorrections.note(this, info?.packageName)
+        correctionsOffPackages = AppCorrections.disabled(this)
         reloadBottomModesFromSettings()
         keyboardUiContext = createKeyboardUiContext()
         applyKeyboardPlacement()
