@@ -179,7 +179,7 @@ class NboardImeService : InputMethodService() {
         val insetPx: Int,
         val apostropheSlot: Boolean
     )
-    private lateinit var bottomRow: LinearLayout
+    internal lateinit var bottomRow: LinearLayout
 
     internal lateinit var modeSwitchButton: Button
     internal lateinit var leftPunctuationButton: Button
@@ -255,6 +255,7 @@ class NboardImeService : InputMethodService() {
     internal var hasPredictionSuggestions = false
     internal var stickerSuggestion: java.io.File? = null
     internal var correctionsOffPackages: Set<String> = emptySet()
+    internal var keyHeightPercent = KeyHeightSetting.DEFAULT_PERCENT
     internal var predictionRenderCache: PredictionRenderCache? = null
     internal val swipeLetterKeyByView = LinkedHashMap<View, String>()
     internal var activeSwipeTypingSession: SwipeTypingSession? = null
@@ -423,6 +424,7 @@ class NboardImeService : InputMethodService() {
         correctionsOffPackages = AppCorrections.disabled(this)
         reloadBottomModesFromSettings()
         keyboardUiContext = createKeyboardUiContext()
+        if (::bottomRow.isInitialized) applyBottomRowKeyHeight()
         applyKeyboardPlacement()
         if (::keyboardRoot.isInitialized && !usingBasicInputView) {
             styleKeyboardNavigationBar(this, keyboardUiContext, keyboardRoot)
@@ -605,6 +607,7 @@ class NboardImeService : InputMethodService() {
         swipeTrailEnabled = KeyboardModeSettings.loadSwipeTrailEnabled(this)
         voiceInputEnabled = KeyboardModeSettings.loadVoiceInputEnabled(this)
         hapticMode = KeyboardModeSettings.loadHapticMode(this)
+        keyHeightPercent = KeyHeightSetting.load(this)
         isNumberRowEnabled = KeyboardModeSettings.loadNumberRowEnabled(this)
         autoSpaceAfterPunctuationEnabled = KeyboardModeSettings.loadAutoSpaceAfterPunctuationEnabled(this)
         autoCapitalizeAfterPunctuationEnabled = KeyboardModeSettings.loadAutoCapitalizeAfterPunctuationEnabled(this)
@@ -1391,7 +1394,7 @@ class NboardImeService : InputMethodService() {
         val spacer = View(this).apply {
             isClickable = false
             isFocusable = false
-            layoutParams = LinearLayout.LayoutParams(widthPx, dp(KEY_HEIGHT_DP)).also { params ->
+            layoutParams = LinearLayout.LayoutParams(widthPx, keyHeightPx(KEY_HEIGHT_DP)).also { params ->
                 if (addTrailingGap) {
                     params.marginEnd = dp(KEY_HORIZONTAL_GAP_DP)
                 }

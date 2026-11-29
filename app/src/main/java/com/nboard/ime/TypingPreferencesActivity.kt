@@ -92,6 +92,15 @@ class TypingPreferencesActivity : AppCompatActivity() {
         }
         addButton("Add text replacement") { editReplacement(null) }
         addButton("Personal dictionary") { startActivity(android.content.Intent(this, PersonalDictionaryActivity::class.java)) }
+        addButton("Key height: ${KeyHeightSetting.choices.first { it.second == KeyHeightSetting.load(this) }.first}") {
+            val choices = KeyHeightSetting.choices
+            AlertDialog.Builder(this).setTitle("Key height")
+                .setSingleChoiceItems(choices.map { it.first }.toTypedArray(), choices.indexOfFirst { it.second == KeyHeightSetting.load(this) }) { dialog, which ->
+                    KeyHeightSetting.save(this, choices[which].second)
+                    dialog.dismiss()
+                    refresh()
+                }.setNegativeButton("Cancel", null).show()
+        }
         addButton("Corrections per app") { startActivity(android.content.Intent(this, AppCorrectionsActivity::class.java)) }
         addButton("Reset options") { chooseResets() }
         rows.addView(NboardUi.label(this,

@@ -523,7 +523,7 @@ internal fun NboardImeService.addSpecialKey(
         onTap = onTap
     )
 
-    val params = LinearLayout.LayoutParams(0, dp(keyHeightDp), weight)
+    val params = LinearLayout.LayoutParams(0, keyHeightPx(keyHeightDp), weight)
     if (!isLast) {
         params.marginEnd = dp(KEY_HORIZONTAL_GAP_DP)
     }
