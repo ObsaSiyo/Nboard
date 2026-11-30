@@ -27,16 +27,34 @@ class AutoCorrect(
     }
 
     private class FrequencyDictionary(source: Map<String, Int>) {
-        private val frequencies = CompactFrequencyMap(source)
-        fun frequency(word: String): Int = frequencies[word]
-        fun contains(word: String): Boolean = frequencies.containsKey(word)
+        private val trie = CompactTrie.build(source)
+        fun frequency(word: String): Int = trie.frequency(word)
+        fun contains(word: String): Boolean = trie.contains(word)
+
+        /** The best dictionary word one edit away: most frequent, then shortest, then alphabetical. */
+        fun bestEditOne(word: String, alphabet: CharArray): RankedCandidate? {
+            var bestNode = -1
+            var bestFrequency = 0
+            var bestLength = 0
+            trie.forEachEditOne(word, MIN_WORD_LENGTH, MAX_WORD_LENGTH, { alphabet.contains(it) }) { node, frequency, length ->
+                val better = bestNode < 0 || frequency > bestFrequency ||
+                    (frequency == bestFrequency && (length < bestLength ||
+                        (length == bestLength && node != bestNode && trie.wordAt(node) < trie.wordAt(bestNode))))
+                if (better) {
+                    bestNode = node
+                    bestFrequency = frequency
+                    bestLength = length
+                }
+            }
+            return if (bestNode < 0) null else RankedCandidate(trie.wordAt(bestNode), bestFrequency, 1)
+        }
 
         /** Most frequent accented/apostrophed spelling for each plain key, e.g. "tres" -> "très". */
         private val restorations: Map<String, String> by lazy {
             val best = HashMap<String, String>()
-            frequencies.forEachEntry { word, frequency ->
+            trie.forEachWord { word, frequency ->
                 val key = plainKey(word)
-                if (key == word) return@forEachEntry
+                if (key == word) return@forEachWord
                 val current = best[key]
                 if (current == null || frequency > frequency(current)) best[key] = word
             }
@@ -316,23 +334,8 @@ class AutoCorrect(
         dictionary: FrequencyDictionary,
         alphabet: CharArray
     ): RankedCandidate? {
-        var best: RankedCandidate? = null
-        edits1(word, alphabet).forEach { candidate ->
-            val frequency = dictionary.frequency(candidate)
-            if (frequency <= 0) {
-                return@forEach
-            }
-            val ranked = RankedCandidate(
-                word = candidate,
-                frequency = frequency,
-                editDistance = 1
-            )
-            if (isBetterCandidate(ranked, best)) {
-                best = ranked
-            }
-        }
-
-        return best
+        if (word.isBlank() || word.length > MAX_WORD_LENGTH) return null
+        return dictionary.bestEditOne(word, alphabet)
     }
 
     private fun findVectorSuggestion(word: String, activeMode: AutoCorrectMode, hint: BilingualLanguageHint): String? {
@@ -408,57 +411,6 @@ class AutoCorrect(
             return incoming.word.length < current.word.length
         }
         return incoming.word < current.word
-    }
-
-    private fun edits1(word: String, alphabet: CharArray): Set<String> {
-        if (word.isBlank() || word.length > MAX_WORD_LENGTH) {
-            return emptySet()
-        }
-
-        val edits = LinkedHashSet<String>(word.length * (alphabet.size * 2 + 8))
-
-        // Deletions.
-        for (index in word.indices) {
-            val candidate = word.removeRange(index, index + 1)
-            if (candidate.length in MIN_WORD_LENGTH..MAX_WORD_LENGTH) {
-                edits.add(candidate)
-            }
-        }
-
-        // Transpositions.
-        for (index in 0 until word.length - 1) {
-            val chars = word.toCharArray()
-            val current = chars[index]
-            chars[index] = chars[index + 1]
-            chars[index + 1] = current
-            edits.add(String(chars))
-        }
-
-        // Replacements.
-        for (index in word.indices) {
-            val chars = word.toCharArray()
-            alphabet.forEach { letter ->
-                if (letter == chars[index]) {
-                    return@forEach
-                }
-                chars[index] = letter
-                edits.add(String(chars))
-            }
-        }
-
-        // Insertions.
-        for (index in 0..word.length) {
-            val left = word.substring(0, index)
-            val right = word.substring(index)
-            alphabet.forEach { letter ->
-                val candidate = left + letter + right
-                if (candidate.length in MIN_WORD_LENGTH..MAX_WORD_LENGTH) {
-                    edits.add(candidate)
-                }
-            }
-        }
-
-        return edits
     }
 
     private fun languageHint(previousWord: String?): BilingualLanguageHint {
