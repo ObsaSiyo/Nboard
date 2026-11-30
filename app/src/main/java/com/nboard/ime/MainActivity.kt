@@ -853,7 +853,24 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    /** The one-line state under the title: whether Nboard is the keyboard in use, in the dot-matrix voice. */
+    private fun refreshHeroStatus() {
+        val enabled = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+            ?.enabledInputMethodList.orEmpty().any { it.packageName == packageName }
+        val active = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+            ?.startsWith("$packageName/") == true
+        findViewById<TextView>(R.id.heroStatus).text = when {
+            active -> "Active keyboard"
+            enabled -> "Enabled - not the default"
+            else -> "Not enabled"
+        }
+        findViewById<View>(R.id.heroDot).setBackgroundResource(
+            if (active) R.drawable.nothing_dot else R.drawable.nothing_dot_off
+        )
+    }
+
     private fun refreshValues() {
+        refreshHeroStatus()
         val activeLayoutPack = LayoutPackManager.resolveActive(this)
         val isGboardLayout = activeLayoutPack.isGboardStyle()
         val provider = KeyboardModeSettings.loadAiProvider(this)

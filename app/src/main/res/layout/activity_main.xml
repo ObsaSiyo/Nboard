@@ -25,13 +25,25 @@
             android:orientation="horizontal">
 
             <TextView
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
                 style="@style/TextAppearance.Nboard.Brand"
                 android:text="Nboard"
                 android:textColor="?android:attr/textColorPrimary"
-                android:textSize="26sp" />
+                android:textSize="44sp" />
+
+            <!-- Nothing's signature red dot. -->
+            <View
+                android:layout_width="10dp"
+                android:layout_height="10dp"
+                android:layout_marginStart="8dp"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/nothing_dot" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
 
             <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/koFiButton"
@@ -45,17 +57,43 @@
                 android:tint="?android:attr/textColorPrimary" />
         </LinearLayout>
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <View
+                android:id="@+id/heroDot"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:background="@drawable/nothing_dot_off" />
+
+            <TextView
+                android:id="@+id/heroStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:fontFamily="@font/dotgothic16_regular"
+                android:letterSpacing="0.12"
+                android:text="KEYBOARD"
+                android:textAllCaps="true"
+                android:textColor="?android:attr/textColorSecondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
         <EditText
             android:id="@+id/testKeyboardInput"
             android:layout_width="match_parent"
             android:layout_height="52dp"
-            android:layout_marginTop="14dp"
-            android:background="@drawable/bg_settings_card"
+            android:layout_marginTop="22dp"
+            android:background="@drawable/bg_nothing_pill"
             android:fontFamily="@font/geist_variable"
             android:hint="Test keyboard"
             android:inputType="text"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
+            android:paddingStart="22dp"
+            android:paddingEnd="22dp"
             android:textColor="?android:attr/textColorPrimary"
             android:textColorHint="?android:attr/textColorHint"
             android:textSize="14sp" />
@@ -66,16 +104,20 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            android:background="@drawable/bg_nothing_pill"
+            android:fontFamily="@font/dotgothic16_regular"
+            android:letterSpacing="0.08"
             android:padding="16dp"
             android:text="Typing tools, shortcuts and privacy"
-            android:textAllCaps="false" />
+            android:textAllCaps="true"
+            android:textSize="13sp" />
 
         <LinearLayout
             android:id="@+id/uploadedLayoutNoticeCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:background="@drawable/bg_settings_card"
+            android:background="@drawable/bg_nothing_card"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="14dp"
@@ -108,17 +150,18 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
-            android:fontFamily="@font/geist_variable"
+            android:fontFamily="@font/dotgothic16_regular"
             android:text="System"
-            android:textColor="?android:attr/textColorPrimary"
+            android:textColor="?android:attr/textColorSecondary"
             android:textSize="12sp"
-            android:textStyle="bold" />
+            android:textAllCaps="true"
+            android:letterSpacing="0.12" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_settings_card"
+            android:background="@drawable/bg_nothing_card"
             android:orientation="vertical">
 
             <LinearLayout
@@ -149,11 +192,11 @@
                     android:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
-            <View
+            <com.nboard.ime.DotRule
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                 />
 
             <LinearLayout
                 android:id="@+id/autofillServiceRow"
@@ -183,11 +226,11 @@
                     android:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
-            <View
+            <com.nboard.ime.DotRule
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                 />
 
             <LinearLayout
                 android:id="@+id/replayOnboardingRow"
@@ -222,17 +265,18 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:fontFamily="@font/geist_variable"
+            android:fontFamily="@font/dotgothic16_regular"
             android:text="Language settings"
-            android:textColor="?android:attr/textColorPrimary"
+            android:textColor="?android:attr/textColorSecondary"
             android:textSize="12sp"
-            android:textStyle="bold" />
+            android:textAllCaps="true"
+            android:letterSpacing="0.12" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_settings_card"
+            android:background="@drawable/bg_nothing_card"
             android:orientation="vertical">
 
             <LinearLayout
@@ -273,11 +317,11 @@
                     android:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
-            <View
+            <com.nboard.ime.DotRule
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                 />
 
             <LinearLayout
                 android:id="@+id/languageProfilesRow"
@@ -320,11 +364,11 @@
                     app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
-            <View
+            <com.nboard.ime.DotRule
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                 />
 
             <LinearLayout
                 android:id="@+id/keyboardRow"
@@ -364,11 +408,11 @@
                     android:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
-            <View
+            <com.nboard.ime.DotRule
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                 />
 
             <!-- Browse layout packs -->
             <LinearLayout
@@ -399,11 +443,11 @@
                     android:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
-            <View
+            <com.nboard.ime.DotRule
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                 />
 
             <LinearLayout
                 android:id="@+id/importLayoutPackRow"
@@ -442,11 +486,11 @@
                     android:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
-            <View
+            <com.nboard.ime.DotRule
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                 />
 
             <LinearLayout
                 android:id="@+id/deleteLayoutPackRow"
@@ -492,17 +536,18 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:fontFamily="@font/geist_variable"
+            android:fontFamily="@font/dotgothic16_regular"
             android:text="Typing options"
-            android:textColor="?android:attr/textColorPrimary"
+            android:textColor="?android:attr/textColorSecondary"
             android:textSize="12sp"
-            android:textStyle="bold" />
+            android:textAllCaps="true"
+            android:letterSpacing="0.12" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_settings_card"
+            android:background="@drawable/bg_nothing_card"
             android:orientation="vertical">
 
             <LinearLayout
@@ -543,11 +588,11 @@
                     android:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
-            <View
+            <com.nboard.ime.DotRule
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                 />
 
             <LinearLayout
                 android:id="@+id/autoSpaceAfterPunctuationRow"
@@ -587,11 +632,11 @@
                     android:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
-            <View
+            <com.nboard.ime.DotRule
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                 />
 
             <LinearLayout
                 android:id="@+id/autoCapitalizeAfterPunctuationRow"
@@ -631,11 +676,11 @@
                     android:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
-            <View
+            <com.nboard.ime.DotRule
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                 />
 
             <LinearLayout
                 android:id="@+id/returnToLettersAfterNumberSpaceRow"
@@ -686,11 +731,12 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="@font/geist_variable"
+                android:fontFamily="@font/dotgothic16_regular"
                 android:text="Beta features"
-                android:textColor="?android:attr/textColorPrimary"
+                android:textColor="?android:attr/textColorSecondary"
                 android:textSize="12sp"
-                android:textStyle="bold" />
+                android:textAllCaps="true"
+            android:letterSpacing="0.12" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -711,7 +757,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_settings_card"
+            android:background="@drawable/bg_nothing_card"
             android:orientation="vertical">
 
             <LinearLayout
@@ -752,11 +798,11 @@
                     android:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
-            <View
+            <com.nboard.ime.DotRule
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                 />
 
             <LinearLayout
                 android:id="@+id/swipeTypingRow"
@@ -796,12 +842,12 @@
                     android:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
-            <View
+            <com.nboard.ime.DotRule
                 android:id="@+id/swipeTrailDivider"
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary"
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                
                 android:visibility="gone" />
 
             <LinearLayout
@@ -843,11 +889,11 @@
                     android:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
-            <View
+            <com.nboard.ime.DotRule
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                 />
 
             <LinearLayout
                 android:id="@+id/voiceInputRow"
@@ -892,17 +938,18 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:fontFamily="@font/geist_variable"
+            android:fontFamily="@font/dotgothic16_regular"
             android:text="Key settings"
-            android:textColor="?android:attr/textColorPrimary"
+            android:textColor="?android:attr/textColorSecondary"
             android:textSize="12sp"
-            android:textStyle="bold" />
+            android:textAllCaps="true"
+            android:letterSpacing="0.12" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_settings_card"
+            android:background="@drawable/bg_nothing_card"
             android:orientation="vertical">
 
             <LinearLayout
@@ -943,11 +990,11 @@
                     app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
-            <View
+            <com.nboard.ime.DotRule
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                 />
 
             <LinearLayout
                 android:id="@+id/leftKeyModesRow"
@@ -987,11 +1034,11 @@
                     android:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
-            <View
+            <com.nboard.ime.DotRule
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                 />
 
             <LinearLayout
                 android:id="@+id/rightKeyModesRow"
@@ -1036,17 +1083,18 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:fontFamily="@font/geist_variable"
+            android:fontFamily="@font/dotgothic16_regular"
             android:text="AI settings"
-            android:textColor="?android:attr/textColorPrimary"
+            android:textColor="?android:attr/textColorSecondary"
             android:textSize="12sp"
-            android:textStyle="bold" />
+            android:textAllCaps="true"
+            android:letterSpacing="0.12" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_settings_card"
+            android:background="@drawable/bg_nothing_card"
             android:orientation="vertical">
 
         <LinearLayout
@@ -1087,11 +1135,11 @@
                 app:tint="?android:attr/textColorPrimary" />
         </LinearLayout>
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:alpha="0.2"
-            android:background="?android:attr/textColorPrimary" />
+        <com.nboard.ime.DotRule
+                android:layout_width="match_parent"
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                 />
 
         <LinearLayout
             android:id="@+id/geminiModelRow"
@@ -1132,12 +1180,12 @@
                 app:tint="?android:attr/textColorPrimary" />
         </LinearLayout>
 
-        <View
+        <com.nboard.ime.DotRule
             android:id="@+id/aiModelDivider"
             android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:alpha="0.2"
-            android:background="?android:attr/textColorPrimary" />
+            android:layout_height="2dp"
+            android:alpha="0.6"
+             />
 
         <LinearLayout
             android:id="@+id/apiKeyRow"
@@ -1174,17 +1222,18 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:fontFamily="@font/geist_variable"
+            android:fontFamily="@font/dotgothic16_regular"
             android:text="Theme settings"
-            android:textColor="?android:attr/textColorPrimary"
+            android:textColor="?android:attr/textColorSecondary"
             android:textSize="12sp"
-            android:textStyle="bold" />
+            android:textAllCaps="true"
+            android:letterSpacing="0.12" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_settings_card"
+            android:background="@drawable/bg_nothing_card"
             android:orientation="vertical">
 
             <LinearLayout
@@ -1225,11 +1274,11 @@
                     android:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
-            <View
+            <com.nboard.ime.DotRule
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                 />
 
             <LinearLayout
                 android:id="@+id/fontRow"
@@ -1274,17 +1323,18 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:fontFamily="@font/geist_variable"
+            android:fontFamily="@font/dotgothic16_regular"
             android:text="Licences"
-            android:textColor="?android:attr/textColorPrimary"
+            android:textColor="?android:attr/textColorSecondary"
             android:textSize="12sp"
-            android:textStyle="bold" />
+            android:textAllCaps="true"
+            android:letterSpacing="0.12" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@drawable/bg_settings_card"
+            android:background="@drawable/bg_nothing_card"
             android:orientation="vertical">
 
             <LinearLayout
@@ -1315,11 +1365,11 @@
                     android:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
-            <View
+            <com.nboard.ime.DotRule
                 android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:layout_height="2dp"
+                android:alpha="0.6"
+                 />
 
             <LinearLayout
                 android:id="@+id/authorRow"
