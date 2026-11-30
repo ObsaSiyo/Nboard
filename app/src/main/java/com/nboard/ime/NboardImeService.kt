@@ -676,7 +676,7 @@ class NboardImeService : InputMethodService() {
             AppThemeMode.WALLPAPER -> R.style.Theme_Nboard_Wallpaper
             else -> R.style.Theme_Nboard
         }
-        return ContextThemeWrapper(baseContext, style)
+        return ContextThemeWrapper(baseContext, style).also { AccentSetting.apply(this, it.theme) }
     }
 
     private fun createUiModeContext(uiNightMode: Int): Context {

@@ -25,6 +25,7 @@ abstract class NboardSettingsActivity : AppCompatActivity() {
             AppThemeMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
             AppThemeMode.DARK, AppThemeMode.AMOLED -> AppCompatDelegate.MODE_NIGHT_YES
         }
+        AccentSetting.apply(this, theme)
         if (AppCompatDelegate.getDefaultNightMode() != nightMode) AppCompatDelegate.setDefaultNightMode(nightMode)
         super.onCreate(savedInstanceState)
         NboardUi.styleWindow(this)

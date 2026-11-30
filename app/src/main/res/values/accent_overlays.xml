@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="ThemeOverlay.Nboard.Accent.Ocean" parent="">
+        <item name="colorActionPrimaryBg">#1F6FEB</item>
+        <item name="colorActionPrimaryPressedBg">#1858BD</item>
+    </style>
+    <style name="ThemeOverlay.Nboard.Accent.Forest" parent="">
+        <item name="colorActionPrimaryBg">#2E8B57</item>
+        <item name="colorActionPrimaryPressedBg">#256F46</item>
+    </style>
+    <style name="ThemeOverlay.Nboard.Accent.Violet" parent="">
+        <item name="colorActionPrimaryBg">#7C4DFF</item>
+        <item name="colorActionPrimaryPressedBg">#6339D6</item>
+    </style>
+    <style name="ThemeOverlay.Nboard.Accent.Amber" parent="">
+        <item name="colorActionPrimaryBg">#C77700</item>
+        <item name="colorActionPrimaryPressedBg">#A06000</item>
+    </style>
+    <style name="ThemeOverlay.Nboard.Accent.Graphite" parent="">
+        <item name="colorActionPrimaryBg">#4B5563</item>
+        <item name="colorActionPrimaryPressedBg">#374151</item>
+    </style>
+</resources>

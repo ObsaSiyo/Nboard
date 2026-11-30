@@ -40,6 +40,7 @@ class TypingPreferencesActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val themeMode = KeyboardFeatureComposition.theme(this)
         setTheme(themeStyleFor(themeMode))
+        AccentSetting.apply(this, theme)
         applyThemePreference(themeMode)
         super.onCreate(savedInstanceState)
         NboardUi.styleWindow(this)
@@ -117,6 +118,15 @@ class TypingPreferencesActivity : AppCompatActivity() {
                     SplitSetting.save(this, modes[which])
                     dialog.dismiss()
                     refresh()
+                }.setNegativeButton("Cancel", null).show()
+        }
+        addButton("Accent colour: ${AccentSetting.load(this).label}") {
+            val accents = AccentTheme.entries
+            AlertDialog.Builder(this).setTitle("Accent colour")
+                .setSingleChoiceItems(accents.map { it.label }.toTypedArray(), accents.indexOf(AccentSetting.load(this))) { dialog, which ->
+                    AccentSetting.save(this, accents[which])
+                    dialog.dismiss()
+                    recreate()
                 }.setNegativeButton("Cancel", null).show()
         }
         addButton("Corrections per app") { startActivity(android.content.Intent(this, AppCorrectionsActivity::class.java)) }
