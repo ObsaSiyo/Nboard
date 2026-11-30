@@ -62,8 +62,9 @@ internal class CompactTrie private constructor(
     }
 
     /**
-     * Visits every dictionary word exactly one edit (deletion, adjacent transposition, replacement or
-     * insertion) from [word], reporting the node, its frequency and its length. Inserted and substituted
+     * Visits every dictionary word exactly one edit from [word], reporting the node, its frequency, its length
+     * and the edit that reaches it: [DELETE] removes the typed letter at `position`, [TRANSPOSE] swaps it with
+     * the next one, [REPLACE] swaps it for `letter`, [INSERT] adds `letter` before it. Inserted and substituted
      * letters must satisfy [allowed]; deletions must leave at least [minLength] letters; insertions may not
      * exceed [maxLength]. A word reachable by several edits is reported once per edit.
      */
@@ -72,17 +73,17 @@ internal class CompactTrie private constructor(
         minLength: Int,
         maxLength: Int,
         allowed: (Char) -> Boolean,
-        visit: (node: Int, frequency: Int, length: Int) -> Unit
+        visit: (node: Int, frequency: Int, length: Int, edit: Int, position: Int, letter: Char) -> Unit
     ) {
         val n = word.length
         val prefix = IntArray(n + 1)
         for (i in 0 until n) prefix[i + 1] = if (prefix[i] < 0) -1 else child(prefix[i], word[i])
 
-        fun finish(start: Int, from: Int, length: Int) {
+        fun finish(start: Int, from: Int, length: Int, edit: Int, position: Int, letter: Char) {
             var node = start
             var k = from
             while (k < n && node >= 0) { node = child(node, word[k]); k++ }
-            if (node >= 0 && frequencies[node] > 0) visit(node, frequencies[node], length)
+            if (node >= 0 && frequencies[node] > 0) visit(node, frequencies[node], length, edit, position, letter)
         }
 
         for (i in 0..n) {
@@ -91,26 +92,30 @@ internal class CompactTrie private constructor(
             val first = firstChild[at]
             val last = first + childCount[at]
             if (i < n) {
-                if (n - 1 >= minLength) finish(at, i + 1, n - 1)
+                if (n - 1 >= minLength) finish(at, i + 1, n - 1, DELETE, i, word[i])
                 if (i + 1 < n && word[i] != word[i + 1]) {
                     val a = child(at, word[i + 1])
                     if (a >= 0) {
                         val b = child(a, word[i])
-                        if (b >= 0) finish(b, i + 2, n)
+                        if (b >= 0) finish(b, i + 2, n, TRANSPOSE, i, word[i + 1])
                     }
                 }
                 for (c in first until last) {
                     val letter = chars[c]
-                    if (letter != word[i] && allowed(letter)) finish(c, i + 1, n)
+                    if (letter != word[i] && allowed(letter)) finish(c, i + 1, n, REPLACE, i, letter)
                 }
             }
             if (n + 1 <= maxLength) {
-                for (c in first until last) if (allowed(chars[c])) finish(c, i, n + 1)
+                for (c in first until last) if (allowed(chars[c])) finish(c, i, n + 1, INSERT, i, chars[c])
             }
         }
     }
 
     companion object {
+        const val DELETE = 0
+        const val TRANSPOSE = 1
+        const val REPLACE = 2
+        const val INSERT = 3
         val EMPTY = build(emptyMap())
 
         fun build(source: Map<String, Int>): CompactTrie {

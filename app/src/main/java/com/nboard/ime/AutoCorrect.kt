@@ -31,22 +31,45 @@ class AutoCorrect(
         fun frequency(word: String): Int = trie.frequency(word)
         fun contains(word: String): Boolean = trie.contains(word)
 
-        /** The best dictionary word one edit away: most frequent, then shortest, then alphabetical. */
+        /**
+         * The best dictionary word one edit away. Frequency decides, discounted when the slip is unlikely on a
+         * keyboard (a replaced letter that is not next to the typed one); then shortest, then alphabetical.
+         */
         fun bestEditOne(word: String, alphabet: CharArray): RankedCandidate? {
             var bestNode = -1
             var bestFrequency = 0
+            var bestScore = 0.0
             var bestLength = 0
-            trie.forEachEditOne(word, MIN_WORD_LENGTH, MAX_WORD_LENGTH, { alphabet.contains(it) }) { node, frequency, length ->
-                val better = bestNode < 0 || frequency > bestFrequency ||
-                    (frequency == bestFrequency && (length < bestLength ||
+            trie.forEachEditOne(word, MIN_WORD_LENGTH, MAX_WORD_LENGTH, { alphabet.contains(it) }) { node, frequency, length, edit, position, letter ->
+                val score = frequency * slipPlausibility(word, edit, position, letter)
+                val better = bestNode < 0 || score > bestScore ||
+                    (score == bestScore && (length < bestLength ||
                         (length == bestLength && node != bestNode && trie.wordAt(node) < trie.wordAt(bestNode))))
                 if (better) {
                     bestNode = node
                     bestFrequency = frequency
+                    bestScore = score
                     bestLength = length
                 }
             }
             return if (bestNode < 0) null else RankedCandidate(trie.wordAt(bestNode), bestFrequency, 1)
+        }
+
+        private fun slipPlausibility(word: String, edit: Int, position: Int, letter: Char): Double = when (edit) {
+            CompactTrie.REPLACE -> if (KeyProximity.adjacent(word[position], letter)) 1.0 else 0.4
+            CompactTrie.DELETE -> {
+                val extra = word[position]
+                val before = word.getOrNull(position - 1)
+                val after = word.getOrNull(position + 1)
+                when {
+                    extra == before || extra == after -> 1.0
+                    before?.let { KeyProximity.adjacent(extra, it) } == true ||
+                        after?.let { KeyProximity.adjacent(extra, it) } == true -> 0.9
+                    else -> 0.5
+                }
+            }
+            CompactTrie.INSERT -> 0.9
+            else -> 1.0
         }
 
         /** Most frequent accented/apostrophed spelling for each plain key, e.g. "tres" -> "très". */

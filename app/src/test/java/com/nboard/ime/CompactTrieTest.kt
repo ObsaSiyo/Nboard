@@ -39,7 +39,7 @@ class CompactTrieTest {
 
     private fun trieBest(trie: CompactTrie, word: String): String? {
         var bestNode = -1; var bestFreq = 0; var bestLen = 0
-        trie.forEachEditOne(word, 2, 24, { it in alphabet }) { node, freq, len ->
+        trie.forEachEditOne(word, 2, 24, { it in alphabet }) { node, freq, len, _, _, _ ->
             val better = bestNode < 0 || freq > bestFreq || (freq == bestFreq && (len < bestLen ||
                 (len == bestLen && node != bestNode && trie.wordAt(node) < trie.wordAt(bestNode))))
             if (better) { bestNode = node; bestFreq = freq; bestLen = len }
