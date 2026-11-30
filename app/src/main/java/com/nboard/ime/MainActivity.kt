@@ -33,16 +33,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var autoCapitalizeAfterPunctuationValue: TextView
     private lateinit var returnToLettersAfterNumberSpaceValue: TextView
     private lateinit var wordPredictionValue: TextView
-    private lateinit var swipeTypingValue: TextView
-    private lateinit var swipeTrailValue: TextView
     private lateinit var hapticModeValue: TextView
     private lateinit var aiProviderValue: TextView
     private lateinit var aiModelLabel: TextView
     private lateinit var geminiModelValue: TextView
     private lateinit var geminiModelRow: View
     private lateinit var aiModelDivider: View
-    private lateinit var swipeTrailRow: View
-    private lateinit var swipeTrailDivider: View
     private lateinit var leftKeyModesRow: View
     private lateinit var rightKeyModesRow: View
     private lateinit var leftKeyModesValue: TextView
@@ -77,16 +73,12 @@ class MainActivity : AppCompatActivity() {
         autoCapitalizeAfterPunctuationValue = findViewById(R.id.autoCapitalizeAfterPunctuationValue)
         returnToLettersAfterNumberSpaceValue = findViewById(R.id.returnToLettersAfterNumberSpaceValue)
         wordPredictionValue = findViewById(R.id.wordPredictionValue)
-        swipeTypingValue = findViewById(R.id.swipeTypingValue)
-        swipeTrailValue = findViewById(R.id.swipeTrailValue)
         hapticModeValue = findViewById(R.id.hapticModeValue)
         aiProviderValue = findViewById(R.id.aiProviderValue)
         aiModelLabel = findViewById(R.id.aiModelLabel)
         geminiModelValue = findViewById(R.id.geminiModelValue)
         geminiModelRow = findViewById(R.id.geminiModelRow)
         aiModelDivider = findViewById(R.id.aiModelDivider)
-        swipeTrailRow = findViewById(R.id.swipeTrailRow)
-        swipeTrailDivider = findViewById(R.id.swipeTrailDivider)
         leftKeyModesRow = findViewById(R.id.leftKeyModesRow)
         rightKeyModesRow = findViewById(R.id.rightKeyModesRow)
         leftKeyModesValue = findViewById(R.id.leftKeyModesValue)
@@ -201,14 +193,6 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.wordPredictionRow).setOnClickListener {
             showWordPredictionDialog()
-        }
-
-        findViewById<View>(R.id.swipeTypingRow).setOnClickListener {
-            showSwipeTypingDialog()
-        }
-
-        swipeTrailRow.setOnClickListener {
-            showSwipeTrailDialog()
         }
 
         leftKeyModesRow.setOnClickListener {
@@ -768,22 +752,6 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun showSwipeTypingDialog() {
-        val enabled = KeyboardModeSettings.loadSwipeTypingEnabled(this)
-        val options = arrayOf("Enabled", "Disabled")
-        val selected = if (enabled) 0 else 1
-
-        AlertDialog.Builder(this)
-            .setTitle("Swipe typing")
-            .setSingleChoiceItems(options, selected) { dialog, which ->
-                KeyboardModeSettings.saveSwipeTypingEnabled(this, which == 0)
-                refreshValues()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
     private fun showFontDialog() {
         val modes = KeyboardFontMode.entries
         val options = arrayOf("Geist", "Inter", "Roboto")
@@ -793,22 +761,6 @@ class MainActivity : AppCompatActivity() {
             .setTitle("Keyboard font")
             .setSingleChoiceItems(options, selected) { dialog, which ->
                 KeyboardModeSettings.saveFontMode(this, modes[which])
-                refreshValues()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun showSwipeTrailDialog() {
-        val enabled = KeyboardModeSettings.loadSwipeTrailEnabled(this)
-        val options = arrayOf("Enabled", "Disabled")
-        val selected = if (enabled) 0 else 1
-
-        AlertDialog.Builder(this)
-            .setTitle("Showing the trail")
-            .setSingleChoiceItems(options, selected) { dialog, which ->
-                KeyboardModeSettings.saveSwipeTrailEnabled(this, which == 0)
                 refreshValues()
                 dialog.dismiss()
             }
@@ -906,19 +858,6 @@ class MainActivity : AppCompatActivity() {
         } else {
             "Disabled"
         }
-        val swipeTypingEnabled = KeyboardModeSettings.loadSwipeTypingEnabled(this)
-        swipeTypingValue.text = if (swipeTypingEnabled) {
-            "Enabled"
-        } else {
-            "Disabled"
-        }
-        swipeTrailValue.text = if (KeyboardModeSettings.loadSwipeTrailEnabled(this)) {
-            "Enabled"
-        } else {
-            "Disabled"
-        }
-        swipeTrailRow.visibility = if (swipeTypingEnabled) View.VISIBLE else View.GONE
-        swipeTrailDivider.visibility = if (swipeTypingEnabled) View.VISIBLE else View.GONE
         hapticModeValue.text = when (KeyboardModeSettings.loadHapticMode(this)) {
             HapticMode.OFF -> "Off"
             HapticMode.SYSTEM -> "System"

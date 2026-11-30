@@ -55,9 +55,8 @@ Most behavior is implemented in extension modules under `app/src/main/java/com/n
 - `NboardImeClipboard.kt`
   - Clipboard history UI and recent chip behavior
 
-- `NboardImeSwipeTyping.kt` and `NboardImeKeyTouch.kt`
-  - Gesture/touch handling
-  - Swipe session state and commit behavior
+- `NboardImeKeyTouch.kt`
+  - Key touch handling: tap, hold-to-repeat and long-press popups
 
 ### Standalone Engines
 

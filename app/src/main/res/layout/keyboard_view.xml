@@ -478,12 +478,6 @@
                 android:orientation="horizontal" />
         </com.nboard.ime.NearestKeyLayout>
 
-        <com.nboard.ime.SwipeTrailView
-            android:id="@+id/swipeTrailView"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clickable="false"
-            android:focusable="false" />
     </com.nboard.ime.TwoFingerSwipeLayout>
 
     <LinearLayout

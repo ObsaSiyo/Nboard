@@ -46,7 +46,6 @@ class OnboardingActivity : AppCompatActivity() {
     private lateinit var layoutValue: TextView
     private lateinit var aiEnabledValue: TextView
     private lateinit var wordPredictionValue: TextView
-    private lateinit var swipeTypingValue: TextView
     private lateinit var apiKeyInput: EditText
     private lateinit var focusInput: EditText
 
@@ -54,7 +53,6 @@ class OnboardingActivity : AppCompatActivity() {
     private var selectedLayoutMode = KeyboardLayoutMode.AZERTY
     private var aiEnabled = false
     private var predictionEnabled = true
-    private var swipeEnabled = true
     private var visibleSection: View? = null
     private var isExitAnimating = false
     private var didPersistOnboarding = false
@@ -102,7 +100,6 @@ class OnboardingActivity : AppCompatActivity() {
         layoutValue = findViewById(R.id.onboardingLayoutValue)
         aiEnabledValue = findViewById(R.id.onboardingAiEnabledValue)
         wordPredictionValue = findViewById(R.id.onboardingWordPredictionValue)
-        swipeTypingValue = findViewById(R.id.onboardingSwipeTypingValue)
         apiKeyInput = findViewById(R.id.onboardingApiKeyInput)
         focusInput = findViewById(R.id.onboardingFocusInput)
 
@@ -141,7 +138,6 @@ class OnboardingActivity : AppCompatActivity() {
     private fun loadInitialValues() {
         selectedLayoutMode = KeyboardModeSettings.loadLayoutMode(this)
         predictionEnabled = KeyboardModeSettings.loadWordPredictionEnabled(this)
-        swipeEnabled = KeyboardModeSettings.loadSwipeTypingEnabled(this)
         val existingApiKey = KeyboardModeSettings.loadGeminiApiKey(this)
         val (leftMode, rightMode) = KeyboardModeSettings.load(this)
         aiEnabled = existingApiKey.isNotBlank() || leftMode == BottomKeyMode.AI || rightMode == BottomKeyMode.AI
@@ -149,7 +145,6 @@ class OnboardingActivity : AppCompatActivity() {
         layoutValue.text = formatLayout(selectedLayoutMode)
         aiEnabledValue.text = if (aiEnabled) "Enabled" else "Disabled"
         wordPredictionValue.text = if (predictionEnabled) "Enabled" else "Disabled"
-        swipeTypingValue.text = if (swipeEnabled) "Enabled" else "Disabled"
         apiKeyInput.setText(existingApiKey)
         apiKeyInput.setSelection(apiKeyInput.text?.length ?: 0)
     }
@@ -194,16 +189,6 @@ class OnboardingActivity : AppCompatActivity() {
             ) { enabled ->
                 predictionEnabled = enabled
                 wordPredictionValue.text = if (enabled) "Enabled" else "Disabled"
-            }
-        }
-
-        findViewById<View>(R.id.onboardingSwipeTypingRow).setOnClickListener {
-            showEnabledDialog(
-                title = "Swipe typing",
-                currentEnabled = swipeEnabled
-            ) { enabled ->
-                swipeEnabled = enabled
-                swipeTypingValue.text = if (enabled) "Enabled" else "Disabled"
             }
         }
     }
@@ -448,7 +433,6 @@ class OnboardingActivity : AppCompatActivity() {
         val apiKey = apiKeyInput.text?.toString().orEmpty()
         KeyboardModeSettings.saveLayoutMode(this, selectedLayoutMode)
         KeyboardModeSettings.saveWordPredictionEnabled(this, predictionEnabled)
-        KeyboardModeSettings.saveSwipeTypingEnabled(this, swipeEnabled)
 
         if (aiEnabled) {
             if (apiKey.isNotBlank()) {

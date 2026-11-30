@@ -1,1 +1,1 @@
-Private, on-device keyboard with swipe typing, autofill and optional AI tools.
+Private, on-device keyboard with autofill and optional AI tools.

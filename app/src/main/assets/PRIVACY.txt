@@ -2,7 +2,7 @@ Nboard privacy
 
 What stays on your device
 - Everything you type, your learned words, clipboard history, stickers and settings are stored only on this device, in app-private storage.
-- Predictions, autocorrect, swipe typing, handwriting and text recognition run on the device.
+- Predictions, autocorrect, handwriting and text recognition run on the device.
 - Password fields are never read, corrected or learned from.
 
 What can leave your device, only when you use it

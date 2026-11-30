@@ -63,27 +63,6 @@ internal data class SwipePopupSession(
     var selectedIndex: Int
 )
 
-internal data class SwipeTypingSession(
-    val ownerView: View,
-    val rawStartX: Float,
-    val rawStartY: Float,
-    val tokens: MutableList<String>,
-    val dwellDurationsMs: MutableList<Long>,
-    val trailPoints: MutableList<SwipeTrailView.TrailPoint>,
-    val pathPoints: MutableList<SwipePoint>,
-    var lastTokenEnteredAtMs: Long,
-    var lastRawX: Float,
-    var lastRawY: Float,
-    var lastSampleAtMs: Long,
-    var isSwiping: Boolean
-)
-
-data class SwipeSamplePoint(
-    val x: Float,
-    val y: Float,
-    val fraction: Float
-)
-
 internal data class AutoCorrectionVariant(
     val word: String,
     val penalty: Int

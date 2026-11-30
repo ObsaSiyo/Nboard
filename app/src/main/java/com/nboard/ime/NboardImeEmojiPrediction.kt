@@ -479,14 +479,6 @@ internal fun NboardImeService.renderPredictionRow(probe: EditorContextProbe? = n
         .getTextBeforeCursor(PREDICTION_CONTEXT_WINDOW, 0)
         ?.toString()
         .orEmpty()
-    swipeAlternatives?.let { alternatives ->
-        // Right after a swipe the strip offers the swiped word's runners-up instead of next-word predictions.
-        if (beforeCursor.endsWith(alternatives.committed + " ")) {
-            setPredictionWords(alternatives.words)
-            return
-        }
-        swipeAlternatives = null
-    }
     val emoji = trailingEmoji(beforeCursor)
     val taggedStickers = if (emoji != null && hasStickerTagged(StickerTags.load(this), emoji)) {
         stickersTaggedWith(StickerTags.load(this), emoji, StickerStore.list(this))

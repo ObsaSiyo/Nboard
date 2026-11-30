@@ -136,16 +136,17 @@ internal fun resolveLanguageProfileDisplayName(
 
 object KeyboardModeSettings {
     const val PREFS_NAME = "nboard_settings"
-    private const val KEY_REMOVED_DATA_PURGED = "removed_feature_data_purged_v1"
+    private const val KEY_REMOVED_DATA_PURGED = "removed_feature_data_purged_v2"
 
-    /** Credentials and settings of features that no longer exist (GIF key, sticker provider, WebDAV sync, dictation) must not linger on upgraded installs. */
+    /** Credentials and settings of features that no longer exist (GIF key, sticker provider, WebDAV sync, dictation, swipe typing) must not linger on upgraded installs. */
     fun purgeRemovedFeatureData(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         if (prefs.getBoolean(KEY_REMOVED_DATA_PURGED, false)) return
         val editor = prefs.edit()
         prefs.all.keys.filter {
             it.startsWith("feature_secret_v1_") || it == "dictionary_sync_webdav_url" ||
-                it == "dictionary_sync_baseline_v1" || it == "voice_input_enabled" || it == "typing_dictation_language"
+                it == "dictionary_sync_baseline_v1" || it == "voice_input_enabled" || it == "typing_dictation_language" ||
+                it == "swipe_typing_enabled" || it == "swipe_trail_enabled"
         }.forEach(editor::remove)
         editor.putBoolean(KEY_REMOVED_DATA_PURGED, true).apply()
         runCatching { java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("nboard_feature_secrets_v1") }
@@ -184,8 +185,6 @@ object KeyboardModeSettings {
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_FONT_MODE = "font_mode"
     private const val KEY_WORD_PREDICTION_ENABLED = "word_prediction_enabled"
-    private const val KEY_SWIPE_TYPING_ENABLED = "swipe_typing_enabled"
-    private const val KEY_SWIPE_TRAIL_ENABLED = "swipe_trail_enabled"
     private const val KEY_NUMBER_ROW_ENABLED = "number_row_enabled"
     private const val KEY_AUTO_SPACE_AFTER_PUNCTUATION_ENABLED = "auto_space_after_punctuation_enabled"
     private const val KEY_AUTO_CAPITALIZE_AFTER_PUNCTUATION_ENABLED = "auto_capitalize_after_punctuation_enabled"
@@ -281,8 +280,8 @@ object KeyboardModeSettings {
 
     private val typingSettingKeys = listOf(
         KEY_DOUBLE_SPACE_PERIOD, KEY_SMART_PUNCTUATION, KEY_KEYBOARD_SOUNDS, KEY_ONE_HAND_MODE,
-        KEY_PHRASE_SUGGESTIONS, KEY_HAPTIC_MODE, KEY_WORD_PREDICTION_ENABLED, KEY_SWIPE_TYPING_ENABLED,
-        KEY_SWIPE_TRAIL_ENABLED, KEY_NUMBER_ROW_ENABLED, KEY_AUTO_SPACE_AFTER_PUNCTUATION_ENABLED,
+        KEY_PHRASE_SUGGESTIONS, KEY_HAPTIC_MODE, KEY_WORD_PREDICTION_ENABLED,
+        KEY_NUMBER_ROW_ENABLED, KEY_AUTO_SPACE_AFTER_PUNCTUATION_ENABLED,
         KEY_AUTO_CAPITALIZE_AFTER_PUNCTUATION_ENABLED, KEY_RETURN_TO_LETTERS_AFTER_NUMBER_SPACE_ENABLED,
         "key_height_percent", "split_keyboard_mode", "emoji_skin_tone", "accent_theme"
     )
@@ -865,26 +864,9 @@ object KeyboardModeSettings {
             .apply()
     }
 
-    fun loadSwipeTypingEnabled(context: Context): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_SWIPE_TYPING_ENABLED, true)
-    }
-
-    fun saveSwipeTypingEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_SWIPE_TYPING_ENABLED, enabled)
-            .apply()
-    }
-
     fun loadNumberRowEnabled(context: Context): Boolean {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_NUMBER_ROW_ENABLED, false)
-    }
-
-    fun loadSwipeTrailEnabled(context: Context): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_SWIPE_TRAIL_ENABLED, true)
     }
 
     fun loadAutoSpaceAfterPunctuationEnabled(context: Context): Boolean {
@@ -920,13 +902,6 @@ object KeyboardModeSettings {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_RETURN_TO_LETTERS_AFTER_NUMBER_SPACE_ENABLED, enabled)
-            .apply()
-    }
-
-    fun saveSwipeTrailEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_SWIPE_TRAIL_ENABLED, enabled)
             .apply()
     }
 

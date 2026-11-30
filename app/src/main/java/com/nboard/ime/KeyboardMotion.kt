@@ -11,7 +11,6 @@ internal object KeyboardMotion {
     const val PANEL_ENTER_MS = 120L
     const val PANEL_EXIT_MS = 90L
     const val PANEL_OFFSET_DP = 4
-    const val SWIPE_TRAIL_EXIT_MS = 170L
 
     val easing = DecelerateInterpolator()
 

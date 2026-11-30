@@ -238,7 +238,7 @@ internal fun NboardImeService.recordLetterKeyTouch(view: View, letter: Char, raw
     val ownDistanceSquared = dx * dx + dy * dy
     var nearest: Char? = null
     var nearestDistanceSquared = Float.POSITIVE_INFINITY
-    swipeLetterKeyByView.forEach { (other, token) ->
+    letterKeyByView.forEach { (other, token) ->
         if (other === view || !other.isShown || other.width == 0 || other.height == 0) return@forEach
         val candidate = token.singleOrNull() ?: return@forEach
         other.getLocationOnScreen(location)
@@ -262,7 +262,7 @@ internal fun NboardImeService.configureKeyTouch(
     view: View,
     repeatOnHold: Boolean,
     longPressAction: ((View, Float, Float) -> Unit)?,
-    swipeToken: String? = null,
+    letterToken: String? = null,
     tapOnDown: Boolean = true,
     onLongPressEnd: (() -> Unit)? = null,
     onTap: () -> Unit
@@ -275,10 +275,9 @@ internal fun NboardImeService.configureKeyTouch(
     var baseAlpha = 1f
     var repeatRunnable: Runnable? = null
     var longPressRunnable: Runnable? = null
-    var swipeActiveForThisPointer = false
 
     fun tap() {
-        swipeToken?.singleOrNull()?.let { letter ->
+        letterToken?.singleOrNull()?.let { letter ->
             recordLetterKeyTouch(view, letter, longPressStartX, longPressStartY)
         }
         onTap()
@@ -319,9 +318,6 @@ internal fun NboardImeService.configureKeyTouch(
                 longPressStartY = event.rawY
                 longPressTriggered = false
                 baseAlpha = touchedView.alpha
-                swipeActiveForThisPointer = swipeToken != null &&
-                    shouldHandleSwipeTyping() &&
-                    beginSwipeTyping(touchedView, swipeToken, event.rawX, event.rawY)
 
                 touchedView.isPressed = true
                 touchedView.alpha = (baseAlpha * KEY_PRESSED_ALPHA).coerceAtLeast(MIN_PRESSED_ALPHA)
@@ -343,8 +339,6 @@ internal fun NboardImeService.configureKeyTouch(
                     }
                     longPressRunnable = Runnable {
                         longPressTriggered = true
-                        swipeActiveForThisPointer = false
-                        cancelSwipeTyping()
                         longPressAction.invoke(touchedView, currentRawX, currentRawY)
                     }
                     val longPressDelay = minOf(
@@ -361,13 +355,6 @@ internal fun NboardImeService.configureKeyTouch(
             MotionEvent.ACTION_MOVE -> {
                 currentRawX = event.rawX
                 currentRawY = event.rawY
-                if (swipeActiveForThisPointer) {
-                    val isSwipingNow = updateSwipeTyping(currentRawX, currentRawY)
-                    if (isSwipingNow) {
-                        longPressRunnable?.let { touchedView.removeCallbacks(it) }
-                        longPressRunnable = null
-                    }
-                }
                 if (longPressTriggered) {
                     val dx = currentRawX - longPressStartX
                     val dy = currentRawY - longPressStartY
@@ -393,14 +380,6 @@ internal fun NboardImeService.configureKeyTouch(
                 repeatRunnable = null
                 longPressRunnable?.let { touchedView.removeCallbacks(it) }
                 longPressRunnable = null
-
-                if (swipeActiveForThisPointer && !longPressTriggered) {
-                    swipeActiveForThisPointer = false
-                    updateSwipeTyping(event.rawX, event.rawY)
-                    if (finishSwipeTypingAndCommit()) {
-                        return@setOnTouchListener true
-                    }
-                }
 
                 if (longPressTriggered) {
                     onLongPressEnd?.invoke()
@@ -429,10 +408,6 @@ internal fun NboardImeService.configureKeyTouch(
                 repeatRunnable = null
                 longPressRunnable?.let { touchedView.removeCallbacks(it) }
                 longPressRunnable = null
-                if (swipeActiveForThisPointer) {
-                    swipeActiveForThisPointer = false
-                    cancelSwipeTyping()
-                }
                 if (longPressTriggered) {
                     onLongPressEnd?.invoke()
                     if (activeVariantSession != null) {
@@ -485,7 +460,7 @@ internal fun NboardImeService.addSpecialKey(
     iconRotation: Float = 0f,
     repeatOnHold: Boolean = false,
     longPressAction: ((View, Float, Float) -> Unit)? = null,
-    swipeToken: String? = null,
+    letterToken: String? = null,
     tapOnDown: Boolean = true,
     keyHeightDp: Int = KEY_HEIGHT_DP,
     isLast: Boolean,
@@ -520,7 +495,7 @@ internal fun NboardImeService.addSpecialKey(
         view = keyView,
         repeatOnHold = repeatOnHold,
         longPressAction = longPressAction,
-        swipeToken = swipeToken,
+        letterToken = letterToken,
         tapOnDown = tapOnDown,
         onTap = onTap
     )

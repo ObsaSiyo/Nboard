@@ -120,7 +120,6 @@ class NboardImeService : InputMethodService() {
     private var keyRowsPresentation: KeyRowsPresentation? = null
 
     internal lateinit var keyboardRoot: LinearLayout
-    internal lateinit var swipeTrailView: SwipeTrailView
     internal lateinit var aiQuickActionsRow: LinearLayout
     internal lateinit var aiSummarizeButton: Button
     internal lateinit var aiFixGrammarButton: Button
@@ -172,7 +171,6 @@ class NboardImeService : InputMethodService() {
         val symbolsSubmenu: Boolean,
         val shiftActive: Boolean,
         val capsLock: Boolean,
-        val swipeTyping: Boolean,
         val insetPx: Int,
         val apostropheSlot: Boolean
     )
@@ -206,8 +204,6 @@ class NboardImeService : InputMethodService() {
     internal var keyboardLanguageMode = KeyboardLanguageMode.ENGLISH
     private var appThemeMode = AppThemeMode.SYSTEM
     internal var wordPredictionEnabled = true
-    internal var swipeTypingEnabled = true
-    internal var swipeTrailEnabled = true
     private var isNumberRowEnabled = false
     internal var autoSpaceAfterPunctuationEnabled = true
     internal var autoCapitalizeAfterPunctuationEnabled = true
@@ -230,9 +226,6 @@ class NboardImeService : InputMethodService() {
     internal var frenchLexicon = Lexicon.empty()
     internal lateinit var autoCorrectEngine: AutoCorrect
     internal lateinit var bigramPredictor: BigramPredictor
-    @Volatile internal var swipeCandidateCache: Map<Char, SwipeCandidateCache> = emptyMap()
-    internal var pendingSwipeAlternatives: List<String> = emptyList()
-    internal var swipeAlternatives: SwipeAlternatives? = null
     private var heavyDataTrimmed = false
 
     internal var activePopupWindow: PopupWindow? = null
@@ -256,8 +249,7 @@ class NboardImeService : InputMethodService() {
     internal var keyHeightPercent = KeyHeightSetting.DEFAULT_PERCENT
     private var splitLetters = false
     internal var predictionRenderCache: PredictionRenderCache? = null
-    internal val swipeLetterKeyByView = LinkedHashMap<View, String>()
-    internal var activeSwipeTypingSession: SwipeTypingSession? = null
+    internal val letterKeyByView = LinkedHashMap<View, String>()
     private var activeEditorPackage: String? = null
     internal var smartTypingBehavior = SmartTypingBehavior(0)
     internal var pendingAutoInsertedSentenceSpace = false
@@ -337,7 +329,6 @@ class NboardImeService : InputMethodService() {
         allEmojiCatalog.clear()
         allEmojiCatalog.addAll(ALL_EMOJIS)
         emojiGridLoadedCount = 0
-        swipeCandidateCache = emptyMap()
         heavyDataTrimmed = true
     }
 
@@ -413,7 +404,6 @@ class NboardImeService : InputMethodService() {
         isGenerating = false
         stopAiProcessingAnimations()
         pendingAutoCorrection = null
-        activeSwipeTypingSession = null
         predictionRenderCache = null
         inlineInputTarget = InlineInputTarget.NONE
         val newPackage = editorInfo?.packageName
@@ -463,9 +453,6 @@ class NboardImeService : InputMethodService() {
         if (::keyboardRoot.isInitialized && !usingBasicInputView) {
             styleKeyboardNavigationBar(this, keyboardUiContext, keyboardRoot)
         }
-        if (!swipeTrailEnabled && ::swipeTrailView.isInitialized) {
-            swipeTrailView.fadeOutTrail()
-        }
         refreshAutoShiftFromContext()
         if (!restarting) isNumbersMode = EditorInputPolicy.prefersNumberPad(info?.inputType ?: 0)
         if (::aiModeButton.isInitialized) {
@@ -504,7 +491,6 @@ class NboardImeService : InputMethodService() {
         isAutoShiftEnabled = true
         lastShiftTapAtMs = 0L
         pendingAutoCorrection = null
-        activeSwipeTypingSession = null
         hasPredictionSuggestions = false
         predictionRenderCache = null
         pendingAutoInsertedSentenceSpace = false
@@ -645,8 +631,6 @@ class NboardImeService : InputMethodService() {
             bigramPredictor.setModeFromKeyboardMode(keyboardLanguageMode)
         }
         wordPredictionEnabled = KeyboardModeSettings.loadWordPredictionEnabled(this)
-        swipeTypingEnabled = KeyboardModeSettings.loadSwipeTypingEnabled(this)
-        swipeTrailEnabled = KeyboardModeSettings.loadSwipeTrailEnabled(this)
         hapticMode = KeyboardModeSettings.loadHapticMode(this)
         keyHeightPercent = KeyHeightSetting.load(this)
         splitActive(SplitSetting.load(this), resources.configuration.screenWidthDp).let { active ->
@@ -780,7 +764,6 @@ class NboardImeService : InputMethodService() {
 
     private fun bindViews(root: View) {
         keyboardRoot = root.findViewById(R.id.keyboardRoot)
-        swipeTrailView = root.findViewById(R.id.swipeTrailView)
 
         aiQuickActionsRow = root.findViewById(R.id.aiQuickActionsRow)
         aiSummarizeButton = root.findViewById(R.id.aiSummarizeButton)
@@ -1227,7 +1210,6 @@ class NboardImeService : InputMethodService() {
     internal fun renderKeyRows() {
         isNumberRowEnabled = KeyboardModeSettings.loadNumberRowEnabled(this)
         dismissActivePopup()
-        activeSwipeTypingSession = null
         val insetPx = if (!isNumbersMode && isQwertyLayoutActive()) resolveQwertySecondRowInsetPx() else 0
         val apostropheSlot = hasApostropheBottomSlot()
         val previous = keyRowsPresentation
@@ -1237,13 +1219,13 @@ class NboardImeService : InputMethodService() {
             previous.numbersMode == isNumbersMode && previous.symbolsSubmenu == isSymbolsSubmenuOpen &&
             previous.shiftActive == isShiftActive() &&
             previous.capsLock == (manualShiftMode == ShiftMode.CAPS_LOCK) &&
-            previous.swipeTyping == swipeTypingEnabled && previous.insetPx == insetPx &&
+            previous.insetPx == insetPx &&
             previous.apostropheSlot == apostropheSlot
         ) {
             return
         }
         keyRowsPresentation = null
-        swipeLetterKeyByView.clear()
+        letterKeyByView.clear()
 
         row0.removeAllViews()
         row1.removeAllViews()
@@ -1253,7 +1235,7 @@ class NboardImeService : InputMethodService() {
         val presentation = KeyRowsPresentation(
             keyboardRoot, keyboardUiContext, keyboardTypeface, activeLayoutPack,
             isNumberRowEnabled, isNumbersMode, isSymbolsSubmenuOpen, isShiftActive(),
-            manualShiftMode == ShiftMode.CAPS_LOCK, swipeTypingEnabled, insetPx, apostropheSlot
+            manualShiftMode == ShiftMode.CAPS_LOCK, insetPx, apostropheSlot
         )
 
         if (isNumbersMode) {
@@ -1391,7 +1373,7 @@ class NboardImeService : InputMethodService() {
             val isLast = if (includeEndSpacing) false else index == labels.lastIndex
             val displayLabel = if (shiftAware && isShiftActive()) original.uppercase(Locale.US) else original
             val baseToken = original.lowercase(Locale.US)
-            val swipeToken = if (
+            val letterToken = if (
                 shiftAware &&
                 baseToken.length == 1 &&
                 baseToken.first().isLetter()
@@ -1413,7 +1395,6 @@ class NboardImeService : InputMethodService() {
             )
             val keyTapOnDown = when {
                 longPress != null -> false
-                swipeTypingEnabled && swipeToken != null -> false
                 else -> true
             }
 
@@ -1425,7 +1406,7 @@ class NboardImeService : InputMethodService() {
                 backgroundRes = R.drawable.bg_key,
                 weight = keyWeight,
                 longPressAction = longPress,
-                swipeToken = swipeToken,
+                letterToken = letterToken,
                 tapOnDown = keyTapOnDown,
                 isLast = isLast
             ) {
@@ -1436,8 +1417,8 @@ class NboardImeService : InputMethodService() {
                 }
                 commitKeyText(committed)
             }
-            if (swipeToken != null) {
-                swipeLetterKeyByView[keyView] = swipeToken
+            if (letterToken != null) {
+                letterKeyByView[keyView] = letterToken
             }
             if (splitLetters && shiftAware && index == splitGapAfter(labels.size)) {
                 // Centre gap for two-thumb typing on wide screens; weight keeps keys aligned across rows.
@@ -1870,7 +1851,6 @@ class NboardImeService : InputMethodService() {
         activePopupWindow = null
         activeVariantSession = null
         activeSwipePopupSession = null
-        activeSwipeTypingSession = null
     }
 
     private fun hasEmojiSlot(): Boolean {
@@ -1985,8 +1965,6 @@ class NboardImeService : InputMethodService() {
     internal fun isPredictionRowInitialized(): Boolean = this::predictionRow.isInitialized
 
     internal fun isBigramPredictorInitialized(): Boolean = this::bigramPredictor.isInitialized
-
-    internal fun isSwipeTrailViewInitialized(): Boolean = this::swipeTrailView.isInitialized
 
     internal fun isKeyRowsContainerInitialized(): Boolean = this::keyRowsContainer.isInitialized
 

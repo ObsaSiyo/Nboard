@@ -160,50 +160,6 @@ internal fun NboardImeService.refreshAutoShiftFromContextAndRerender(forceRerend
     }
 }
 
-internal fun NboardImeService.commitSwipeWord(word: String) {
-    featureTextInput?.let { feature ->
-        val committed = when (manualShiftMode) {
-            ShiftMode.CAPS_LOCK -> word.uppercase(Locale.US)
-            ShiftMode.ONE_SHOT -> word.replaceFirstChar { it.uppercase(Locale.US) }
-            else -> word
-        }
-        feature.commitText("$committed ", 1)
-        if (consumeOneShotShiftIfNeeded(committed)) renderKeyRows()
-        return
-    }
-    typingSession.reset()
-    val inputConnection = currentInputConnection ?: return
-    val beforeCursor = inputConnection
-        .getTextBeforeCursor(PREDICTION_CONTEXT_WINDOW, 0)
-        ?.toString()
-        .orEmpty()
-    val sentenceContext = extractPredictionSentenceContext(beforeCursor)
-    val (previousWord2, previousWord1) = extractPreviousWordsForPrediction(sentenceContext, "")
-
-    val normalizedWord = normalizeWord(word)
-    val commitWord = when {
-        manualShiftMode == ShiftMode.CAPS_LOCK -> normalizedWord.uppercase(Locale.US)
-        isShiftActive() -> normalizedWord.replaceFirstChar { it.uppercase(Locale.US) }
-        else -> normalizedWord
-    }
-
-    inputConnection.beginBatchEdit()
-    try {
-        inputConnection.commitText(commitWord, 1)
-        inputConnection.commitText(" ", 1)
-    } finally {
-        inputConnection.endBatchEdit()
-    }
-
-    recordLearnedTransition(previousWord1, normalizedWord, boost = 2)
-    recordLearnedTrigram(previousWord2, previousWord1, normalizedWord, boost = 2)
-    learnPredictionFromContext(inputConnection)
-    pendingAutoCorrection = null
-    typingSession.clearTouchWord()
-    val consumedOneShot = consumeOneShotShiftIfNeeded(commitWord)
-    refreshAutoShiftFromContextAndRerender(consumedOneShot)
-}
-
 internal fun NboardImeService.deleteOneCharacter() {
     typingSession.clearTouchWord()
     featureTextInput?.let { feature ->

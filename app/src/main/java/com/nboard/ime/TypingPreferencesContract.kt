@@ -13,7 +13,7 @@ internal enum class ResetOption(val label: String, val detail: String) {
     REPLACEMENTS("Text replacements", "Every shortcut you added"),
     EMOJI("Emoji recents", "Recently and frequently used emoji"),
     STICKER_TAGS("Sticker emoji tags", "Which emoji suggest which sticker; stickers are kept"),
-    TYPING_SETTINGS("Typing settings", "Toggles, haptics, prediction and swipe options return to defaults")
+    TYPING_SETTINGS("Typing settings", "Toggles, haptics and prediction options return to defaults")
 }
 
 internal enum class ReplacementValidation { VALID, INVALID_SHORTCUT, EMPTY_PHRASE, DUPLICATE_SHORTCUT }
