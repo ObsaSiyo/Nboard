@@ -82,4 +82,40 @@ class CompactTrieTest {
         }
         assertTrue(checked > 1000)
     }
+
+    /** Optimal string alignment distance: insert, delete, replace and adjacent swap each cost one. */
+    private fun osa(a: String, b: String): Int {
+        val d = Array(a.length + 1) { IntArray(b.length + 1) }
+        for (i in 0..a.length) d[i][0] = i
+        for (j in 0..b.length) d[0][j] = j
+        for (i in 1..a.length) for (j in 1..b.length) {
+            val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+            d[i][j] = minOf(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+            if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) d[i][j] = minOf(d[i][j], d[i - 2][j - 2] + 1)
+        }
+        return d[a.length][b.length]
+    }
+
+    @Test fun withinSearchFindsExactlyTheWordsWithinTheDistance() {
+        val dict = dictionary("english_50k.txt", 20_000)
+        val trie = CompactTrie.build(dict)
+        val random = Random(21)
+        val words = dict.keys.toList()
+        repeat(120) {
+            var w = words[random.nextInt(words.size)]
+            repeat(random.nextInt(3)) {
+                val c = w.toCharArray()
+                if (c.size < 3) return@repeat
+                when (random.nextInt(3)) {
+                    0 -> w = w.removeRange(1, 2)
+                    1 -> { val i = random.nextInt(c.size - 1); val t = c[i]; c[i] = c[i + 1]; c[i + 1] = t; w = String(c) }
+                    else -> { c[random.nextInt(c.size)] = alphabet[random.nextInt(26)]; w = String(c) }
+                }
+            }
+            val expected = dict.keys.filter { osa(w, it) <= 2 }.associateWith { osa(w, it) }
+            val found = HashMap<String, Int>()
+            trie.forEachWithin(w, 2) { node, _, _, distance -> found[trie.wordAt(node)] = distance }
+            assertEquals("for '$w'", expected, found)
+        }
+    }
 }

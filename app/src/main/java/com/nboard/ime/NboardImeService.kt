@@ -349,7 +349,6 @@ class NboardImeService : InputMethodService() {
         if (level < TRIM_MEMORY_BACKGROUND || !unlockedStateInitialized) return
         savePredictionLearning(force = false)
         predictionRenderCache = null
-        autoCorrectEngine.trimMemory()
         if (!voskActive) releaseVoskModelAsync()
         // Only the small built-in lexicon and emoji list stay while the keyboard is hidden; focus restores the rest.
         autoCorrectEngine.release()
@@ -380,7 +379,6 @@ class NboardImeService : InputMethodService() {
         getSharedPreferences(KeyboardModeSettings.PREFS_NAME, Context.MODE_PRIVATE)
             .unregisterOnSharedPreferenceChangeListener(settingsTracker.listener)
         serviceScope.cancel()
-        if (::autoCorrectEngine.isInitialized) autoCorrectEngine.close()
         super.onDestroy()
     }
 

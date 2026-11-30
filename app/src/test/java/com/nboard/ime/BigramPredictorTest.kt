@@ -180,14 +180,11 @@ class BigramPredictorTest {
     }
 
     @Test
-    fun vectorCorrectedUnknownContextPrioritizesItsNextWords() {
+    fun twoEditCorrectedUnknownContextPrioritizesItsNextWords() {
         val correction = AutoCorrect(
             frenchFrequencies = emptyMap(),
             englishFrequencies = mapOf("different" to 10_000),
-            mode = AutoCorrect.AutoCorrectMode.ENGLISH_ONLY,
-            vectorCandidates = VectorCandidates { _, language ->
-                if (language == "en") listOf(VectorCandidate("different", 0)) else emptyList()
-            }
+            mode = AutoCorrect.AutoCorrectMode.ENGLISH_ONLY
         )
         val predictor = BigramPredictor(
             frenchUnigrams = emptyMap(),

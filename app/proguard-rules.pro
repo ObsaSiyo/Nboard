@@ -5,6 +5,5 @@
 -dontwarn java.awt.**
 -dontwarn com.sun.jna.**
 
-# The bundled SQLite driver and sqlite-vec extension are reached from native code.
--keep class androidx.sqlite.driver.bundled.** { *; }
+# JNI entry points are reached from native code by name.
 -keepclasseswithmembernames class * { native <methods>; }

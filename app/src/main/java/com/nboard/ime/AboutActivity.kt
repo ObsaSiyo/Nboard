@@ -23,8 +23,6 @@ class AboutActivity : NboardSettingsActivity() {
                 listOf("geist_ofl.txt", "inter_ofl.txt", "dotgothic16_ofl.txt").forEach {
                     rows.addView(NboardUi.label(this, asset("font_licenses/$it")))
                 }
-                rows.addView(NboardUi.label(this, "sqlite-vec (Apache-2.0)", heading = true))
-                rows.addView(NboardUi.label(this, asset("licenses/sqlite-vec-LICENSE-APACHE.txt")))
             }
             else -> {
                 rows.addView(NboardUi.label(this, "Version ${BuildConfig.VERSION_NAME}"))

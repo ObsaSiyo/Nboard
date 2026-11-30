@@ -55,7 +55,7 @@ android {
     }
 
     packaging {
-        jniLibs.useLegacyPackaging = true // addExtension loads libvec0.so from applicationInfo.nativeLibraryDir.
+        jniLibs.useLegacyPackaging = true // Vosk/JNA libraries stay extracted, as in the builds they were verified with.
     }
 
     compileOptions {
@@ -82,7 +82,6 @@ dependencies {
     implementation("androidx.viewpager2:viewpager2:1.1.0")
     implementation("androidx.autofill:autofill:1.1.0")
     implementation("com.google.android.material:material:1.12.0")
-    implementation("androidx.sqlite:sqlite-bundled:2.6.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")

@@ -111,6 +111,52 @@ internal class CompactTrie private constructor(
         }
     }
 
+    /**
+     * Visits every dictionary word within [maxDistance] edits of [word] (insert, delete, replace or adjacent
+     * swap, each costing one), with its true distance. The distance table is extended one trie level at a time
+     * and a whole subtree is dropped as soon as no prefix in it can still finish within the limit.
+     */
+    fun forEachWithin(
+        word: String,
+        maxDistance: Int,
+        visit: (node: Int, frequency: Int, length: Int, distance: Int) -> Unit
+    ) {
+        val n = word.length
+        val maxDepth = n + maxDistance
+        val rows = Array(maxDepth + 1) { IntArray(n + 1) }
+        for (j in 0..n) rows[0][j] = j
+        val path = CharArray(maxDepth + 1)
+
+        fun walk(node: Int, depth: Int) {
+            if (depth >= maxDepth) return
+            val previous = rows[depth]
+            val current = rows[depth + 1]
+            // A swap at the next level reads the row before this one, so keep subtrees that could still use it.
+            val swapPossible = previous.min() + 1 <= maxDistance
+            val first = firstChild[node]
+            for (child in first until first + childCount[node]) {
+                val letter = chars[child]
+                path[depth] = letter
+                current[0] = depth + 1
+                var smallest = current[0]
+                for (j in 1..n) {
+                    val cost = if (word[j - 1] == letter) 0 else 1
+                    var best = minOf(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
+                    if (depth >= 1 && j >= 2 && word[j - 1] == path[depth - 1] && word[j - 2] == letter) {
+                        best = minOf(best, rows[depth - 1][j - 2] + 1)
+                    }
+                    current[j] = best
+                    if (best < smallest) smallest = best
+                }
+                if (frequencies[child] > 0 && current[n] <= maxDistance) {
+                    visit(child, frequencies[child], depth + 1, current[n])
+                }
+                if (smallest <= maxDistance || swapPossible) walk(child, depth + 1)
+            }
+        }
+        walk(0, 0)
+    }
+
     companion object {
         const val DELETE = 0
         const val TRANSPOSE = 1
