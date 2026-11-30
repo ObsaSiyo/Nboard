@@ -57,18 +57,15 @@ class KeyboardToolsControllerTest {
 
     private class RecordingHost(target: EditorTarget) : KeyboardToolsHost {
         override val keyboardPackage = "keyboard.app"
-        var environment = KeyboardToolsEnvironment(target, 1, true, true, OneHandMode.CENTER, false, false)
+        var environment = KeyboardToolsEnvironment(target, 1, true, true, OneHandMode.CENTER, false)
         val inserted = mutableListOf<String>()
         var hidden = 0
         var result: ((MediaValue?) -> Unit)? = null
         lateinit var refresh: () -> Unit
         override fun environment() = environment
-        override fun stopDictation() { environment = environment.copy(voiceActive = false) }
         override fun refreshKeyboard() = refresh()
         override fun acquireMedia(sticker: Boolean, complete: (MediaValue?) -> Unit) { result = complete }
         override fun insertText(text: String): Boolean { inserted.add(text); return true }
-        override fun toggleDictation() = error("Unexpected dictation action")
-        override fun requestVoiceModel() = error("Unexpected model request")
         override fun openSettings() = error("Unexpected settings navigation")
         override fun hideKeyboard() { hidden++ }
         override fun setOneHandMode(mode: OneHandMode) = error("Unexpected layout action")

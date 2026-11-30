@@ -45,7 +45,7 @@ android {
             signingConfig = signingConfigs.getByName("forkRelease")
             isMinifyEnabled = true
             isShrinkResources = true
-            // Phones are arm; x86 libraries (ML Kit, Vosk, ink) roughly doubled the APK.
+            // Phones are arm; x86 libraries (ML Kit, ink) roughly doubled the APK.
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -55,7 +55,7 @@ android {
     }
 
     packaging {
-        jniLibs.useLegacyPackaging = true // Vosk/JNA libraries stay extracted, as in the builds they were verified with.
+        jniLibs.useLegacyPackaging = true // Native libraries stay extracted, as in the builds they were verified with.
     }
 
     compileOptions {
@@ -93,8 +93,6 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     implementation("com.google.mlkit:translate:17.0.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("com.alphacephei:vosk-android:0.3.75")
-    implementation("net.java.dev.jna:jna:5.18.1@aar")
     implementation("com.google.mlkit:digital-ink-recognition:19.0.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
 

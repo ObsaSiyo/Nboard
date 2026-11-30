@@ -37,9 +37,6 @@ private val toolRows = listOf(
     ToolTile("Languages", R.drawable.ic_globe_lucide, KeyboardTool.LANGUAGE),
     ToolTile("Size & position", R.drawable.ic_resize_tool, KeyboardTool.GEOMETRY),
     ToolTile("Layout", R.drawable.ic_panel_bottom_lucide, KeyboardTool.LAYOUT),
-    ToolTile("Sync dictionary", R.drawable.ic_sync_tool, KeyboardTool.SYNC),
-    ToolTile("Dictate", R.drawable.ic_mic_lucide, KeyboardTool.DICTATE),
-    ToolTile("Voice model", R.drawable.ic_arrow_down_lucide, KeyboardTool.VOICE_MODEL),
     ToolTile("Settings", R.drawable.ic_wrench_lucide, KeyboardTool.SETTINGS)
 ).chunked(4)
 /** Stateless presentation: all navigation and editor effects belong to the caller. */

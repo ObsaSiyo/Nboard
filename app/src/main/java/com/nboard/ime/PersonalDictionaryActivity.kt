@@ -40,7 +40,7 @@ class PersonalDictionaryActivity : NboardSettingsActivity() {
 
     private fun load() {
         try {
-            data = KeyboardModeSettings.readDictionaryLocal(this).data
+            data = KeyboardModeSettings.readDictionary(this)
             failed = false
         } catch (_: Exception) {
             data = DictionaryData()
@@ -50,7 +50,7 @@ class PersonalDictionaryActivity : NboardSettingsActivity() {
 
     /** Edits are applied against the data the user saw; a concurrent keyboard write asks for a retry. */
     private fun commit(updated: DictionaryData) {
-        if (failed || !KeyboardModeSettings.replaceDictionaryLocal(this, data, updated)) {
+        if (failed || !KeyboardModeSettings.replaceDictionary(this, data, updated)) {
             Toast.makeText(this, "Dictionary changed or is unreadable. Try again.", Toast.LENGTH_LONG).show()
             load()
         } else data = updated
@@ -111,7 +111,7 @@ class PersonalDictionaryActivity : NboardSettingsActivity() {
 
     private fun writeExport(uri: Uri) {
         try {
-            val bytes = encodeDictionary(KeyboardModeSettings.readDictionaryLocal(this).data)
+            val bytes = encodeDictionary(KeyboardModeSettings.readDictionary(this))
             contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
             Toast.makeText(this, "Dictionary exported", Toast.LENGTH_SHORT).show()
         } catch (_: Exception) {

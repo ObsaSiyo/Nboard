@@ -37,7 +37,7 @@ internal class KeyboardToolsController(
         val environment = host.environment()
         if (!environment.toolbarAvailable) panel = null
         onState(KeyboardToolsState(environment.toolbarAvailable, panel, environment.oneHandMode,
-            environment.voiceActive, environment.selecting, handoff.readyFor(target), stickers))
+            environment.selecting, handoff.readyFor(target), stickers))
     }
 
     override fun tool(tool: KeyboardTool) {
@@ -56,11 +56,8 @@ internal class KeyboardToolsController(
             KeyboardTool.TRANSLATE -> openPanel(ToolPanel.TRANSLATION)
             KeyboardTool.LANGUAGE -> openPanel(ToolPanel.LANGUAGE)
             KeyboardTool.GEOMETRY -> openPanel(ToolPanel.GEOMETRY)
-            KeyboardTool.SYNC -> openPanel(ToolPanel.SYNC)
             KeyboardTool.SCAN -> launchMedia(sticker = false)
             KeyboardTool.IMPORT_STICKER -> launchMedia(sticker = true)
-            KeyboardTool.DICTATE -> { closePanel(); host.toggleDictation() }
-            KeyboardTool.VOICE_MODEL -> host.requestVoiceModel()
             KeyboardTool.SETTINGS -> host.openSettings()
             KeyboardTool.CONFIRM_MEDIA -> confirmMedia()
             KeyboardTool.HIDE -> Unit
@@ -100,7 +97,6 @@ internal class KeyboardToolsController(
     }
 
     private fun openPanel(next: ToolPanel) {
-        host.stopDictation()
         panel = next
         panelSession = host.environment().sessionId
         if (next == ToolPanel.STICKERS) stickers = host.listStickers()

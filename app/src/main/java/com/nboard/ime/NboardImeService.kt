@@ -28,9 +28,6 @@ import android.os.UserManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
@@ -123,7 +120,6 @@ class NboardImeService : InputMethodService() {
     private var keyRowsPresentation: KeyRowsPresentation? = null
 
     internal lateinit var keyboardRoot: LinearLayout
-    internal lateinit var voiceInputGlow: View
     internal lateinit var swipeTrailView: SwipeTrailView
     internal lateinit var aiQuickActionsRow: LinearLayout
     internal lateinit var aiSummarizeButton: Button
@@ -212,7 +208,6 @@ class NboardImeService : InputMethodService() {
     internal var wordPredictionEnabled = true
     internal var swipeTypingEnabled = true
     internal var swipeTrailEnabled = true
-    internal var voiceInputEnabled = true
     private var isNumberRowEnabled = false
     internal var autoSpaceAfterPunctuationEnabled = true
     internal var autoCapitalizeAfterPunctuationEnabled = true
@@ -235,19 +230,17 @@ class NboardImeService : InputMethodService() {
     internal var frenchLexicon = Lexicon.empty()
     internal lateinit var autoCorrectEngine: AutoCorrect
     internal lateinit var bigramPredictor: BigramPredictor
-    @Volatile internal var swipeCandidateCache: SwipeCandidateCache? = null
+    @Volatile internal var swipeCandidateCache: Map<Char, SwipeCandidateCache> = emptyMap()
+    internal var pendingSwipeAlternatives: List<String> = emptyList()
+    internal var swipeAlternatives: SwipeAlternatives? = null
     private var heavyDataTrimmed = false
 
     internal var activePopupWindow: PopupWindow? = null
     internal var activeVariantSession: VariantSelectionSession? = null
     internal var activeSwipePopupSession: SwipePopupSession? = null
     internal var pendingAutoCorrection: AutoCorrectionUndo? = null
-    internal var activeVoiceRecognizer: SpeechRecognizer? = null
     internal var aiPillShimmerAnimator: ValueAnimator? = null
     internal var aiTextPulseAnimator: ValueAnimator? = null
-    internal var voiceGlowAnimator: ValueAnimator? = null
-    internal var voiceActionPulseAnimator: ValueAnimator? = null
-    internal var voiceActionPulseForStopping = false
     internal var latestClipboardText: String? = null
     internal var latestClipboardImageUri: Uri? = null
     internal var latestClipboardImageMimeType: String? = null
@@ -258,10 +251,6 @@ class NboardImeService : InputMethodService() {
     internal var hasPredictionSuggestions = false
     internal var stickerSuggestion: java.io.File? = null
     internal var correctionsOffPackages: Set<String> = emptySet()
-    internal val voskEngine = VoskDictationEngine()
-    internal var voskActive = false
-    internal var voskGeneration = 0L
-    internal var voskLoadJob: Job? = null
     internal var scriptComposer: ScriptComposer? = null
     internal var scriptComposerPackId: String? = null
     internal var keyHeightPercent = KeyHeightSetting.DEFAULT_PERCENT
@@ -269,14 +258,6 @@ class NboardImeService : InputMethodService() {
     internal var predictionRenderCache: PredictionRenderCache? = null
     internal val swipeLetterKeyByView = LinkedHashMap<View, String>()
     internal var activeSwipeTypingSession: SwipeTypingSession? = null
-    internal var isVoiceListening = false
-    internal var isVoiceStopping = false
-    internal var voiceShouldAutoRestart = false
-    internal var voiceLastTranscript = ""
-    internal var voiceLeadingPrefix = ""
-    internal var voiceHasActiveComposition = false
-    internal var voiceReleaseStopJob: Job? = null
-    internal var voiceFinalizeFallbackJob: Job? = null
     private var activeEditorPackage: String? = null
     internal var smartTypingBehavior = SmartTypingBehavior(0)
     internal var pendingAutoInsertedSentenceSpace = false
@@ -295,7 +276,7 @@ class NboardImeService : InputMethodService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             inlineAutofill = InlineAutofillController(this)
         }
-        initializeUnlockedStateIfAvailable()
+        if (initializeUnlockedStateIfAvailable()) KeyboardModeSettings.purgeRemovedFeatureData(this)
     }
 
     internal fun isUserStorageUnlocked(): Boolean =
@@ -349,7 +330,6 @@ class NboardImeService : InputMethodService() {
         if (level < TRIM_MEMORY_BACKGROUND || !unlockedStateInitialized) return
         savePredictionLearning(force = false)
         predictionRenderCache = null
-        if (!voskActive) releaseVoskModelAsync()
         // Only the small built-in lexicon and emoji list stay while the keyboard is hidden; focus restores the rest.
         autoCorrectEngine.release()
         bigramPredictor.release()
@@ -357,7 +337,7 @@ class NboardImeService : InputMethodService() {
         allEmojiCatalog.clear()
         allEmojiCatalog.addAll(ALL_EMOJIS)
         emojiGridLoadedCount = 0
-        swipeCandidateCache = null
+        swipeCandidateCache = emptyMap()
         heavyDataTrimmed = true
     }
 
@@ -367,9 +347,6 @@ class NboardImeService : InputMethodService() {
         toolsController?.close()
         dismissActivePopup()
         stopAiProcessingAnimations()
-        stopVoiceInput(forceCancel = true)
-        destroyVoiceRecognizer()
-        releaseVoskModelAsync()
         if (unlockedStateInitialized) {
             reloadTypingFeatureSettings()
             savePredictionLearning(force = true)
@@ -425,7 +402,6 @@ class NboardImeService : InputMethodService() {
         editorSelectionStart = editorInfo?.initialSelStart ?: -1
         editorSelectionEnd = editorInfo?.initialSelEnd ?: -1
         inlineAutofill?.startInput()
-        destroyVoiceRecognizer()
         typingSession.reset()
         trackpadSelectionEnabled = false
         toolsController?.onStartInput(editorInfo)
@@ -436,7 +412,6 @@ class NboardImeService : InputMethodService() {
         pendingAutoInsertedSentenceSpace = false
         isGenerating = false
         stopAiProcessingAnimations()
-        stopVoiceInput(forceCancel = true)
         pendingAutoCorrection = null
         activeSwipeTypingSession = null
         predictionRenderCache = null
@@ -488,8 +463,6 @@ class NboardImeService : InputMethodService() {
         if (::keyboardRoot.isInitialized && !usingBasicInputView) {
             styleKeyboardNavigationBar(this, keyboardUiContext, keyboardRoot)
         }
-        // The recognizer is created when dictation starts; onStartInput destroys it anyway.
-        if (!voiceInputEnabled) stopVoiceInput(forceCancel = true)
         if (!swipeTrailEnabled && ::swipeTrailView.isInitialized) {
             swipeTrailView.fadeOutTrail()
         }
@@ -520,7 +493,6 @@ class NboardImeService : InputMethodService() {
         toolsController?.onFinishInputView()
         dismissActivePopup()
         stopAiProcessingAnimations()
-        stopVoiceInput(forceCancel = true)
         if (::aiPromptInput.isInitialized) setGenerating(false)
         isAiMode = false
         isClipboardOpen = false
@@ -550,8 +522,6 @@ class NboardImeService : InputMethodService() {
         toolsController?.onFinishInputView()
         editorSessionId++
         inlineAutofill?.finishInput()
-        stopVoiceInput(forceCancel = true)
-        destroyVoiceRecognizer()
         super.onFinishInput()
     }
 
@@ -677,7 +647,6 @@ class NboardImeService : InputMethodService() {
         wordPredictionEnabled = KeyboardModeSettings.loadWordPredictionEnabled(this)
         swipeTypingEnabled = KeyboardModeSettings.loadSwipeTypingEnabled(this)
         swipeTrailEnabled = KeyboardModeSettings.loadSwipeTrailEnabled(this)
-        voiceInputEnabled = KeyboardModeSettings.loadVoiceInputEnabled(this)
         hapticMode = KeyboardModeSettings.loadHapticMode(this)
         keyHeightPercent = KeyHeightSetting.load(this)
         splitActive(SplitSetting.load(this), resources.configuration.screenWidthDp).let { active ->
@@ -811,7 +780,6 @@ class NboardImeService : InputMethodService() {
 
     private fun bindViews(root: View) {
         keyboardRoot = root.findViewById(R.id.keyboardRoot)
-        voiceInputGlow = root.findViewById(R.id.voiceInputGlow)
         swipeTrailView = root.findViewById(R.id.swipeTrailView)
 
         aiQuickActionsRow = root.findViewById(R.id.aiQuickActionsRow)
@@ -1211,19 +1179,9 @@ class NboardImeService : InputMethodService() {
         configureKeyTouch(
             view = actionButton,
             repeatOnHold = false,
-            longPressAction = { _, _, _ ->
-                if (isVoiceInputLongPressAvailable()) {
-                    startVoiceInput()
-                }
-            },
-            tapOnDown = false,
-            onLongPressEnd = {
-                stopVoiceInput(forceCancel = false)
-            }
+            longPressAction = null,
+            tapOnDown = false
         ) {
-            if (isVoiceListening || isVoiceStopping) {
-                return@configureKeyTouch
-            }
             if (isAiPromptInputActive()) {
                 submitAiPrompt()
             } else if (isClipboardOpen) {
@@ -2007,8 +1965,6 @@ class NboardImeService : InputMethodService() {
     }
 
     internal fun isActionButtonInitialized(): Boolean = this::actionButton.isInitialized
-
-    internal fun isVoiceInputGlowInitialized(): Boolean = this::voiceInputGlow.isInitialized
 
     internal fun isAiPromptInputInitialized(): Boolean = this::aiPromptInput.isInitialized
 

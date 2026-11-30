@@ -36,7 +36,7 @@ class LocalTextRecognitionTest {
             val decoded = processor.decodeScan(Uri.fromFile(image))
             val done = CountDownLatch(1)
             var recognized: Result<String>? = null
-            processor.recognize(decoded, 0) {
+            processor.recognize(decoded) {
                 recognized = it
                 done.countDown()
             }

@@ -55,9 +55,6 @@ Most behavior is implemented in extension modules under `app/src/main/java/com/n
 - `NboardImeClipboard.kt`
   - Clipboard history UI and recent chip behavior
 
-- `NboardImeVoice.kt`
-  - Voice input lifecycle and transcript commit behavior
-
 - `NboardImeSwipeTyping.kt` and `NboardImeKeyTouch.kt`
   - Gesture/touch handling
   - Swipe session state and commit behavior
@@ -139,7 +136,7 @@ Areas to keep lightweight:
 ## Privacy Model
 
 - Core typing intelligence (autocorrect/prediction/smart typing): local/on-device.
-- Remote calls only for optional AI prompt features (`TextGenerationClient`, with Gemini, Anthropic Messages, and OpenAI-compatible implementations) and voice services depending on platform recognizer behavior.
+- Remote calls only for optional AI prompt features (`TextGenerationClient`, with Gemini, Anthropic Messages, and OpenAI-compatible implementations).
 
 ## Release Checklist
 

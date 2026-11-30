@@ -44,7 +44,6 @@ internal class KeyboardToolsView(
     private val toolsButton: AppCompatImageButton
     private val editButton: AppCompatImageButton
     private val translateButton: AppCompatImageButton
-    private val dictateButton: AppCompatImageButton
     private var selectionButton: AppCompatButton? = null
     private var handwriting: KeyboardPanelContent? = null
     private var shownPanel: ToolPanel? = null
@@ -60,7 +59,6 @@ internal class KeyboardToolsView(
         toolsButton = addIcon("Tools", R.drawable.ic_tools_grid, KeyboardTool.TOOLS)
         editButton = addIcon("Edit", R.drawable.ic_text_cursor_lucide, KeyboardTool.EDIT)
         translateButton = addIcon("Translate", R.drawable.ic_languages_lucide, KeyboardTool.TRANSLATE)
-        dictateButton = addIcon("Dictate", R.drawable.ic_mic_lucide, KeyboardTool.DICTATE)
         // Stays visible in every mode (emoji, clipboard, AI, password fields) so the keyboard can always be dismissed.
         addIcon("Hide keyboard", R.drawable.ic_chevron_down_lucide, KeyboardTool.HIDE, always = true)
         pendingButton = button("Insert scanned text") { actions.tool(KeyboardTool.CONFIRM_MEDIA) }.also {
@@ -90,11 +88,6 @@ internal class KeyboardToolsView(
         toolsButton.isSelected = desiredPanel == ToolPanel.TOOLS
         editButton.isSelected = desiredPanel == ToolPanel.EDIT
         translateButton.isSelected = desiredPanel == ToolPanel.TRANSLATION
-        if (dictateButton.isSelected != state.voiceActive) {
-            dictateButton.isSelected = state.voiceActive
-            dictateButton.contentDescription = if (state.voiceActive) "Stop voice" else "Dictate"
-            dictateButton.tooltipText = dictateButton.contentDescription
-        }
         selectionButton?.apply {
             if (isSelected != state.selecting) {
                 text = if (state.selecting) "Select: On" else "Select: Off"

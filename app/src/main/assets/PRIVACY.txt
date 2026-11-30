@@ -7,20 +7,16 @@ What stays on your device
 
 What can leave your device, only when you use it
 - AI features: your prompt (and selected text you send) goes to the provider you configure with your own API key. No key, no request.
-- Translation and handwriting models: Google ML Kit downloads language models; ML Kit may send diagnostic and usage metadata to Google.
-- Offline speech model: only when you tap Download, Nboard downloads the selected English or French model from alphacephei.com. Speech recognition and transcripts then stay on-device; you can delete the model in Typing settings.
-- Dictionary sync: if you enable it, an end-to-end encrypted copy (AES-GCM, key from your passphrase, which is never stored) is uploaded to the WebDAV address you enter.
-- GIF and sticker generation services you configure receive the query or prompt you submit.
+- Translation and handwriting models: Google ML Kit downloads language models when you ask for them. Nboard removes ML Kit's usage-reporting transport, so its diagnostic events are dropped on the device and never uploaded.
 - Update check: only when you tap "Check for updates"; it asks GitHub for the latest release number.
 
 What Nboard does not do
-- No analytics, advertising or crash-reporting SDKs.
+- No analytics, advertising or crash-reporting SDKs, and nothing you type is sent anywhere or sold (AI features send only what you choose to submit, listed above).
 - No account and no server operated by the developer.
 - Dictionary export files are plain JSON you choose where to save; keep them safe.
 
 Permissions
 - Internet: for the features above only.
-- Microphone: only for on-device dictation you start.
 - Vibrate: key haptics.
 
 Delete your data at any time: Typing settings > Reset options, or clear the app's storage.

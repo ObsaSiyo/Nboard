@@ -1,8 +1,6 @@
 package com.nboard.ime
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -19,8 +17,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.nboard.ime.ai.isValidHttpsAiBaseUrl
@@ -39,7 +35,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var wordPredictionValue: TextView
     private lateinit var swipeTypingValue: TextView
     private lateinit var swipeTrailValue: TextView
-    private lateinit var voiceInputValue: TextView
     private lateinit var hapticModeValue: TextView
     private lateinit var aiProviderValue: TextView
     private lateinit var aiModelLabel: TextView
@@ -67,6 +62,7 @@ class MainActivity : AppCompatActivity() {
         setTheme(themeStyleFor(themeMode))
         applyThemePreference(themeMode)
         super.onCreate(savedInstanceState)
+        KeyboardModeSettings.purgeRemovedFeatureData(this)
         setContentView(R.layout.activity_main)
         NboardUi.styleWindow(this)
 
@@ -83,7 +79,6 @@ class MainActivity : AppCompatActivity() {
         wordPredictionValue = findViewById(R.id.wordPredictionValue)
         swipeTypingValue = findViewById(R.id.swipeTypingValue)
         swipeTrailValue = findViewById(R.id.swipeTrailValue)
-        voiceInputValue = findViewById(R.id.voiceInputValue)
         hapticModeValue = findViewById(R.id.hapticModeValue)
         aiProviderValue = findViewById(R.id.aiProviderValue)
         aiModelLabel = findViewById(R.id.aiModelLabel)
@@ -214,10 +209,6 @@ class MainActivity : AppCompatActivity() {
 
         swipeTrailRow.setOnClickListener {
             showSwipeTrailDialog()
-        }
-
-        findViewById<View>(R.id.voiceInputRow).setOnClickListener {
-            showVoiceInputDialog()
         }
 
         leftKeyModesRow.setOnClickListener {
@@ -809,30 +800,6 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun showVoiceInputDialog() {
-        val enabled = KeyboardModeSettings.loadVoiceInputEnabled(this)
-        val options = arrayOf("Enabled", "Disabled")
-        val selected = if (enabled) 0 else 1
-
-        AlertDialog.Builder(this)
-            .setTitle("Voice input")
-            .setSingleChoiceItems(options, selected) { dialog, which ->
-                val shouldEnable = which == 0
-                KeyboardModeSettings.saveVoiceInputEnabled(this, shouldEnable)
-                if (shouldEnable && !hasRecordAudioPermission()) {
-                    ActivityCompat.requestPermissions(
-                        this,
-                        arrayOf(Manifest.permission.RECORD_AUDIO),
-                        REQUEST_RECORD_AUDIO_PERMISSION
-                    )
-                }
-                refreshValues()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
     private fun showSwipeTrailDialog() {
         val enabled = KeyboardModeSettings.loadSwipeTrailEnabled(this)
         val options = arrayOf("Enabled", "Disabled")
@@ -952,11 +919,6 @@ class MainActivity : AppCompatActivity() {
         }
         swipeTrailRow.visibility = if (swipeTypingEnabled) View.VISIBLE else View.GONE
         swipeTrailDivider.visibility = if (swipeTypingEnabled) View.VISIBLE else View.GONE
-        voiceInputValue.text = if (KeyboardModeSettings.loadVoiceInputEnabled(this)) {
-            "Enabled"
-        } else {
-            "Disabled"
-        }
         hapticModeValue.text = when (KeyboardModeSettings.loadHapticMode(this)) {
             HapticMode.OFF -> "Off"
             HapticMode.SYSTEM -> "System"
@@ -1076,38 +1038,6 @@ class MainActivity : AppCompatActivity() {
         if (!KeyboardModeSettings.loadOnboardingCompleted(this)) {
             startActivity(Intent(this, OnboardingActivity::class.java))
         }
-    }
-
-    private fun hasRecordAudioPermission(): Boolean {
-        return ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != REQUEST_RECORD_AUDIO_PERMISSION) {
-            return
-        }
-        val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            KeyboardModeSettings.saveVoiceInputEnabled(this, false)
-            refreshValues()
-            Toast.makeText(
-                this,
-                "Microphone permission denied. Voice input disabled.",
-                Toast.LENGTH_SHORT
-            ).show()
-        }
-    }
-
-    companion object {
-        private const val REQUEST_RECORD_AUDIO_PERMISSION = 1004
     }
 }
 

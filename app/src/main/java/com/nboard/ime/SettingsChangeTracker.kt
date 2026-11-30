@@ -6,8 +6,7 @@ import android.content.SharedPreferences
 private val TYPING_DATA_KEYS = setOf(
     KEY_LEARNED_WORD_COUNTS_JSON, KEY_LEARNED_BIGRAM_COUNTS_JSON, KEY_LEARNED_TRIGRAM_COUNTS_JSON,
     KEY_EMOJI_COUNTS_JSON, KEY_EMOJI_RECENTS_JSON, KEY_AUTOCORRECT_REJECTED_JSON,
-    "per_app_recent_packages", "per_app_corrections_off", "typing_learning_reset_generation",
-    "dictionary_sync_baseline_v1"
+    "per_app_recent_packages", "per_app_corrections_off", "typing_learning_reset_generation"
 )
 
 /** Unknown and cleared keys count as relevant, so a new setting is never silently ignored. */

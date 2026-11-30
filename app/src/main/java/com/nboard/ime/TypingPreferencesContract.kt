@@ -4,8 +4,6 @@ package com.nboard.ime
 internal interface TypingPreferencesStore {
     fun load(): TypingFeatures
     fun save(features: TypingFeatures)
-    fun voiceEnabled(): Boolean
-    fun setVoiceEnabled(enabled: Boolean)
     fun reset(options: Set<ResetOption>): Boolean
 }
 

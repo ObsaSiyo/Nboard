@@ -20,6 +20,10 @@ internal fun NboardImeService.commitWordPrediction(predictedWord: String) {
         .getTextBeforeCursor(PREDICTION_CONTEXT_WINDOW, 0)
         ?.toString()
         .orEmpty()
+    swipeAlternatives?.takeIf { word in it.words && beforeCursor.endsWith(it.committed + " ") }?.let { alternatives ->
+        replaceSwipedWord(inputConnection, alternatives, word)
+        return
+    }
     val fragment = extractCurrentWordFragment(beforeCursor)
     if (fragment.isNotBlank()) {
         inputConnection.deleteSurroundingText(fragment.length, 0)
@@ -41,6 +45,27 @@ internal fun NboardImeService.commitWordPrediction(predictedWord: String) {
     pendingAutoCorrection = null
     val consumedOneShot = consumeOneShotShiftIfNeeded(word)
     refreshAutoShiftFromContextAndRerender(consumedOneShot)
+}
+
+/** Swaps the word just swiped for one of its runners-up, keeping the trailing space. */
+private fun NboardImeService.replaceSwipedWord(
+    inputConnection: android.view.inputmethod.InputConnection,
+    alternatives: SwipeAlternatives,
+    word: String
+) {
+    inputConnection.beginBatchEdit()
+    try {
+        inputConnection.deleteSurroundingText(alternatives.committed.length + 1, 0)
+        inputConnection.commitText("$word ", 1)
+    } finally {
+        inputConnection.endBatchEdit()
+    }
+    swipeAlternatives = null
+    predictionRenderCache = null
+    typingSession.clearTouchWord()
+    pendingAutoCorrection = null
+    learnPredictionFromContext(inputConnection)
+    renderPredictionRow()
 }
 
 internal fun NboardImeService.tryRevertLastAutoCorrection(): Boolean {

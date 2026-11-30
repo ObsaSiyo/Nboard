@@ -12,15 +12,6 @@
     android:paddingEnd="8dp"
     android:paddingBottom="6dp">
 
-    <View
-        android:id="@+id/voiceInputGlow"
-        android:layout_width="match_parent"
-        android:layout_height="16dp"
-        android:layout_marginBottom="4dp"
-        android:alpha="0"
-        android:background="@drawable/bg_voice_input_glow"
-        android:visibility="gone" />
-
     <LinearLayout
         android:id="@+id/typingTools"
         android:layout_width="match_parent"

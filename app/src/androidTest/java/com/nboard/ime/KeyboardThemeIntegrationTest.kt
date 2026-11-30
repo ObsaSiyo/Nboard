@@ -74,9 +74,6 @@ class KeyboardThemeIntegrationTest {
                 device.waitForIdle()
                 device.executeShellCommand("screencap -p /data/local/tmp/nboard-grid-${theme.value}.png")
                 closePanel()
-                device.openKeyboardTool("Sync dictionary")
-                assertTrue(device.wait(Until.hasObject(By.text("HTTPS WebDAV file URL")), 3_000))
-                closePanel()
                 assertTrue(device.wait(Until.hasObject(By.res(context.packageName, "spaceButton")), 3_000))
                 editor { assertEquals("Opening tools must not change the editor", expected, it.text.toString()) }
                 requireNotNull(device.findObject(By.res(context.packageName, "spaceButton"))).click()

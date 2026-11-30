@@ -75,7 +75,6 @@ internal fun NboardImeService.configureSpacebarTouch() {
 
     fun enterCursorMode() {
         if (!dragEnabled || session != editorSessionId) return
-        stopVoiceInput(forceCancel = true)
         cursorMode = true
         spaceButton.text = if (selecting) "Select text" else "Move cursor"
     }

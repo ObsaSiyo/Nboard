@@ -122,9 +122,9 @@ internal fun NboardImeService.allowsEditorLearning(): Boolean {
     return isUserStorageUnlocked() && EditorInputPolicy.allowsLearning(info.inputType, info.imeOptions)
 }
 
-internal fun NboardImeService.allowsEditorSwipeAndVoice(): Boolean {
+internal fun NboardImeService.allowsEditorSwipe(): Boolean {
     val info = currentInputEditorInfo ?: return false
-    return isUserStorageUnlocked() && EditorInputPolicy.allowsSwipeAndVoice(info.inputType)
+    return isUserStorageUnlocked() && EditorInputPolicy.allowsSwipe(info.inputType)
 }
 
 internal fun NboardImeService.isPasswordInputType(inputType: Int): Boolean =
@@ -169,5 +169,5 @@ internal object EditorInputPolicy {
         !isPassword(inputType) &&
             imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0
 
-    fun allowsSwipeAndVoice(inputType: Int): Boolean = !isPassword(inputType)
+    fun allowsSwipe(inputType: Int): Boolean = !isPassword(inputType)
 }

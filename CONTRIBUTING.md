@@ -102,7 +102,7 @@ Those parts are still limited to the core app behavior (French/English in upstre
 
 ## Full Language Support
 
-If you want a full language implementation (layout + autocorrect + prediction + voice), you'll need to maintain your own version of Nboard.
+If you want a full language implementation (layout + autocorrect + prediction), you'll need to maintain your own version of Nboard.
 
 ## Code Style
 

@@ -135,9 +135,6 @@ internal fun NboardImeService.refreshUi() {
     renderPredictionRow(probe)
     renderPhraseSuggestion(probe)
     renderEmojiSuggestions()
-    if (isVoiceListening && !isVoiceInputLongPressAvailable()) {
-        stopVoiceInput(forceCancel = true)
-    }
     val aiAllowed = isAiAllowedInCurrentContext()
     if (!aiAllowed && isAiMode) {
         isAiMode = false
@@ -190,12 +187,9 @@ internal fun NboardImeService.refreshUi() {
     setGenerating(isGenerating)
 }
 
-/** The action key's icon and background follow voice, AI, panel and field state. */
+/** The action key's icon and background follow AI, panel and field state. */
 internal fun NboardImeService.updateActionButtonVisuals() {
-    if (isVoiceListening || isVoiceStopping) {
-        setKeyBackgroundIfChanged(actionButton, R.drawable.bg_ai_button)
-        setIcon(actionButton, R.drawable.ic_mic_lucide, R.color.ai_text)
-    } else if (isAiMode) {
+    if (isAiMode) {
         setKeyBackgroundIfChanged(actionButton, R.drawable.bg_ai_button)
         setIcon(actionButton, R.drawable.ic_circle_arrow_right_lucide, R.color.ai_text)
     } else if (isClipboardOpen || isEmojiMode) {
@@ -395,7 +389,6 @@ internal fun NboardImeService.setGenerating(generating: Boolean) {
     recentClipboardChip.isEnabled = !generating
     recentClipboardChevronButton.isEnabled = !generating
     syncAiProcessingAnimations()
-    syncVoiceInputGlowAnimation()
 }
 
 internal fun NboardImeService.setVisibleAnimated(view: View, visible: Boolean) {

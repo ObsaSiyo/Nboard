@@ -22,6 +22,21 @@ internal data class SwipeGeometryMatch(
     val endDistance: Float
 )
 
+/** Relative importance of each term of the template-match score; tuned on real swipes (SwipeRealDataBenchmarkTest). */
+internal data class SwipeScoreWeights(
+    val aligned: Float = 0.36f,
+    val dtw: Float = 0.5f,
+    val direction: Float = 0.14f,
+    val start: Float = 0.12f,
+    val end: Float = 0.18f,
+    val length: Float = 0.08f,
+    val resamplePoints: Int = SWIPE_RESAMPLE_POINT_COUNT,
+    /** Mean distance of each letter key, taken in word order, to its best trace point (a missing or out-of-order letter costs a lot). */
+    val keyAlign: Float = 0.4f,
+    /** Mean distance of the trace from the straight-line path through the word's keys (penalises detours through other letters). */
+    val deviation: Float = 0f
+)
+
 private data class PreparedSwipePath(
     val points: List<SwipePoint>,
     val length: Float
@@ -106,10 +121,11 @@ internal fun rankSwipeGeometryCandidates(
     foldedCandidates: Collection<String>,
     keyCenters: Map<Char, SwipePoint>,
     keySize: Float,
-    endpointLimit: Float = SWIPE_GEOMETRY_ENDPOINT_LIMIT
+    endpointLimit: Float = SWIPE_GEOMETRY_ENDPOINT_LIMIT,
+    weights: SwipeScoreWeights = SwipeScoreWeights()
 ): List<SwipeGeometryMatch> {
     if (trace.size < 2 || keyCenters.isEmpty() || keySize <= 0f) return emptyList()
-    val preparedTrace = preparePath(trace) ?: return emptyList()
+    val preparedTrace = preparePath(trace, weights.resamplePoints) ?: return emptyList()
     val traceStart = preparedTrace.points.first()
     val traceEnd = preparedTrace.points.last()
 
@@ -127,15 +143,17 @@ internal fun rankSwipeGeometryCandidates(
         if (startDistance > endpointLimit || endDistance > endpointLimit) {
             return@mapNotNull null
         }
-        val preparedTemplate = preparePath(template) ?: return@mapNotNull null
+        val preparedTemplate = preparePath(template, weights.resamplePoints) ?: return@mapNotNull null
         SwipeGeometryMatch(
             word = foldedWord,
             score = geometryScore(
                 trace = preparedTrace,
                 template = preparedTemplate,
+                keys = template,
                 keySize = keySize,
                 startDistance = startDistance,
-                endDistance = endDistance
+                endDistance = endDistance,
+                weights = weights
             ),
             startDistance = startDistance,
             endDistance = endDistance
@@ -143,9 +161,9 @@ internal fun rankSwipeGeometryCandidates(
     }.sortedBy { it.score }
 }
 
-private fun preparePath(source: List<SwipePoint>): PreparedSwipePath? {
+private fun preparePath(source: List<SwipePoint>, pointCount: Int): PreparedSwipePath? {
     if (source.size < 2) return null
-    val resampled = resampleSwipePath(source)
+    val resampled = resampleSwipePath(source, pointCount)
     if (resampled.size < 2) return null
     return PreparedSwipePath(
         points = resampled,
@@ -156,9 +174,11 @@ private fun preparePath(source: List<SwipePoint>): PreparedSwipePath? {
 private fun geometryScore(
     trace: PreparedSwipePath,
     template: PreparedSwipePath,
+    keys: List<SwipePoint>,
     keySize: Float,
     startDistance: Float,
-    endDistance: Float
+    endDistance: Float,
+    weights: SwipeScoreWeights
 ): Float {
     val alignedDistance = trace.points.indices
         .sumOf { index ->
@@ -171,12 +191,49 @@ private fun geometryScore(
     val longerLength = max(trace.length, template.length).coerceAtLeast(keySize)
     val lengthDifference = abs(trace.length - template.length) / longerLength
 
-    return alignedDistance * 0.36f +
-        dtwDistance * 0.26f +
-        directionDifference * 0.14f +
-        startDistance * 0.12f +
-        endDistance * 0.18f +
-        lengthDifference * 0.08f
+    val keyAlignment = if (weights.keyAlign == 0f) 0f else keyAlignment(trace.points, keys, keySize)
+    val deviation = if (weights.deviation == 0f) 0f else pathDeviation(trace.points, keys, keySize)
+    return alignedDistance * weights.aligned +
+        dtwDistance * weights.dtw +
+        directionDifference * weights.direction +
+        startDistance * weights.start +
+        endDistance * weights.end +
+        lengthDifference * weights.length +
+        keyAlignment * weights.keyAlign +
+        deviation * weights.deviation
+}
+
+/** Monotone assignment of the word's keys to trace points: dynamic programme over (key, trace index). */
+private fun keyAlignment(trace: List<SwipePoint>, keys: List<SwipePoint>, keySize: Float): Float {
+    var previous = FloatArray(trace.size) { distance(trace[it], keys[0]) }
+    for (key in 1 until keys.size) {
+        val current = FloatArray(trace.size)
+        var best = Float.POSITIVE_INFINITY
+        for (index in trace.indices) {
+            best = min(best, previous[index])
+            current[index] = best + distance(trace[index], keys[key])
+        }
+        previous = current
+    }
+    return previous.min() / keys.size / keySize
+}
+
+private fun pathDeviation(trace: List<SwipePoint>, keys: List<SwipePoint>, keySize: Float): Float {
+    var total = 0f
+    for (point in trace) {
+        var nearest = Float.POSITIVE_INFINITY
+        for (segment in 1 until keys.size) nearest = min(nearest, distanceToSegment(point, keys[segment - 1], keys[segment]))
+        total += nearest
+    }
+    return total / trace.size / keySize
+}
+
+private fun distanceToSegment(point: SwipePoint, from: SwipePoint, to: SwipePoint): Float {
+    val dx = to.x - from.x
+    val dy = to.y - from.y
+    val lengthSquared = dx * dx + dy * dy
+    val t = if (lengthSquared < 1e-9f) 0f else (((point.x - from.x) * dx + (point.y - from.y) * dy) / lengthSquared).coerceIn(0f, 1f)
+    return distance(point, SwipePoint(from.x + dx * t, from.y + dy * t))
 }
 
 private fun bandedDtwDistance(
@@ -243,4 +300,21 @@ private fun distance(first: SwipePoint, second: SwipePoint): Float {
         (second.x - first.x).toDouble(),
         (second.y - first.y).toDouble()
     ).toFloat()
+}
+
+/**
+ * Letters a swipe may have started on: the key under the finger plus any key whose centre is within [radius] key
+ * sizes. Fingers routinely land on a neighbour of the intended first letter, so restricting candidates to the key
+ * under the finger alone discards the right word before it is scored.
+ */
+internal fun swipeStartLetters(
+    start: SwipePoint,
+    keyCenters: Map<Char, SwipePoint>,
+    keySize: Float,
+    radius: Float = SWIPE_START_RADIUS
+): List<Char> {
+    if (keyCenters.isEmpty() || keySize <= 0f) return emptyList()
+    val byDistance = keyCenters.entries.sortedBy { distance(start, it.value) }
+    return byDistance.filterIndexed { index, entry -> index == 0 || distance(start, entry.value) / keySize <= radius }
+        .map { it.key }
 }

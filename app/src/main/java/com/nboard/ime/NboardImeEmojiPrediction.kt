@@ -429,11 +429,11 @@ internal fun NboardImeService.saveEmojiUsage() {
 
 /** [probe], when given, lets one fetch of the text before the cursor serve every render in the same pass. */
 internal fun NboardImeService.renderPhraseSuggestion(probe: EditorContextProbe? = null) {
-    if (!isVoiceListening && !isVoiceStopping) phraseSuggestionButton?.isVisible = false
+    phraseSuggestionButton?.isVisible = false
     val features = toolsController ?: return
     if (!typingFeatures.phraseSuggestions || !allowsEditorPrediction() ||
         !allowsEditorLearning() || !shouldShowPredictionRow() || featureTextInput != null ||
-        isInputToolPanelOpen() || isVoiceListening || isVoiceStopping
+        isInputToolPanelOpen()
     ) {
         features.offerCompletion(null)
         return
@@ -479,6 +479,14 @@ internal fun NboardImeService.renderPredictionRow(probe: EditorContextProbe? = n
         .getTextBeforeCursor(PREDICTION_CONTEXT_WINDOW, 0)
         ?.toString()
         .orEmpty()
+    swipeAlternatives?.let { alternatives ->
+        // Right after a swipe the strip offers the swiped word's runners-up instead of next-word predictions.
+        if (beforeCursor.endsWith(alternatives.committed + " ")) {
+            setPredictionWords(alternatives.words)
+            return
+        }
+        swipeAlternatives = null
+    }
     val emoji = trailingEmoji(beforeCursor)
     val taggedStickers = if (emoji != null && hasStickerTagged(StickerTags.load(this), emoji)) {
         stickersTaggedWith(StickerTags.load(this), emoji, StickerStore.list(this))

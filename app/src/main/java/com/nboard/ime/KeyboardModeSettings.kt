@@ -136,6 +136,21 @@ internal fun resolveLanguageProfileDisplayName(
 
 object KeyboardModeSettings {
     const val PREFS_NAME = "nboard_settings"
+    private const val KEY_REMOVED_DATA_PURGED = "removed_feature_data_purged_v1"
+
+    /** Credentials and settings of features that no longer exist (GIF key, sticker provider, WebDAV sync, dictation) must not linger on upgraded installs. */
+    fun purgeRemovedFeatureData(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_REMOVED_DATA_PURGED, false)) return
+        val editor = prefs.edit()
+        prefs.all.keys.filter {
+            it.startsWith("feature_secret_v1_") || it == "dictionary_sync_webdav_url" ||
+                it == "dictionary_sync_baseline_v1" || it == "voice_input_enabled" || it == "typing_dictation_language"
+        }.forEach(editor::remove)
+        editor.putBoolean(KEY_REMOVED_DATA_PURGED, true).apply()
+        runCatching { java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("nboard_feature_secrets_v1") }
+    }
+
     private const val KEY_LEFT_MODE = "left_bottom_mode"
     private const val KEY_RIGHT_MODE = "right_bottom_mode"
     private const val KEY_LEFT_OPTION_PRIMARY = "left_bottom_option_primary"
@@ -171,7 +186,6 @@ object KeyboardModeSettings {
     private const val KEY_WORD_PREDICTION_ENABLED = "word_prediction_enabled"
     private const val KEY_SWIPE_TYPING_ENABLED = "swipe_typing_enabled"
     private const val KEY_SWIPE_TRAIL_ENABLED = "swipe_trail_enabled"
-    private const val KEY_VOICE_INPUT_ENABLED = "voice_input_enabled"
     private const val KEY_NUMBER_ROW_ENABLED = "number_row_enabled"
     private const val KEY_AUTO_SPACE_AFTER_PUNCTUATION_ENABLED = "auto_space_after_punctuation_enabled"
     private const val KEY_AUTO_CAPITALIZE_AFTER_PUNCTUATION_ENABLED = "auto_capitalize_after_punctuation_enabled"
@@ -184,15 +198,9 @@ object KeyboardModeSettings {
     private const val KEY_KEYBOARD_SOUNDS = "typing_keyboard_sounds"
     private const val KEY_ONE_HAND_MODE = "typing_one_hand_mode"
     private const val KEY_PHRASE_SUGGESTIONS = "typing_phrase_suggestions"
-    private const val KEY_DICTATION_LANGUAGE = "typing_dictation_language"
     private const val KEY_LEARNING_RESET_GENERATION = "typing_learning_reset_generation"
-    private const val KEY_SYNC_BASELINE = "dictionary_sync_baseline_v1"
-    private const val KEY_SYNC_URL = "dictionary_sync_webdav_url"
-    internal const val SYNC_USERNAME_SECRET = "dictionary_sync_webdav_username"
-    internal const val SYNC_PASSWORD_SECRET = "dictionary_sync_webdav_password"
 
-    /** The IME must force-save pending learned counts before capture and reload after apply. */
-    internal fun readDictionaryLocal(context: Context): DictionaryLocal {
+    internal fun readDictionary(context: Context): DictionaryData {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         fun counts(key: String): Map<String, Int> {
             val raw = prefs.getString(key, null) ?: return emptyMap()
@@ -205,23 +213,17 @@ object KeyboardModeSettings {
             val json = JSONObject(raw)
             json.keys().asSequence().associateWith { json.getString(it) }
         } ?: emptyMap()
-        val baseline = prefs.getString(KEY_SYNC_BASELINE, null)?.let {
-            decodeDictionary(it.toByteArray(Charsets.UTF_8))
-        } ?: DictionaryData()
-        return DictionaryLocal(DictionaryData(
+        return DictionaryData(
             counts(KEY_LEARNED_WORD_COUNTS_JSON),
             counts(KEY_LEARNED_BIGRAM_COUNTS_JSON),
             counts(KEY_LEARNED_TRIGRAM_COUNTS_JSON),
             replacements
-        ), baseline)
+        )
     }
 
-    /**
-     * Local edit/import: unlike [applyDictionaryLocal] this leaves the sync baseline alone so a
-     * deletion remains a deletion at the next sync instead of being treated as unchanged.
-     */
-    @Synchronized internal fun replaceDictionaryLocal(context: Context, expected: DictionaryData, updated: DictionaryData): Boolean {
-        if (readDictionaryLocal(context).data != expected) return false
+    /** Applies an edit or import only if the stored dictionary still equals [expected]. */
+    @Synchronized internal fun replaceDictionary(context: Context, expected: DictionaryData, updated: DictionaryData): Boolean {
+        if (readDictionary(context) != expected) return false
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return prefs.edit()
             .putString(KEY_LEARNED_WORD_COUNTS_JSON, JSONObject(updated.words).toString())
@@ -231,34 +233,6 @@ object KeyboardModeSettings {
             .putLong(KEY_LEARNING_RESET_GENERATION, prefs.getLong(KEY_LEARNING_RESET_GENERATION, 0L) + 1)
             .commit()
     }
-
-    /** Compare and commit all four real typing stores and their last synced baseline atomically. */
-    @Synchronized internal fun applyDictionaryLocal(context: Context, expected: DictionaryLocal, merged: DictionaryData): Boolean {
-        if (readDictionaryLocal(context) != expected) return false
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        fun counts(values: Map<String, Int>): String = JSONObject(values).toString()
-        return prefs.edit()
-            .putString(KEY_LEARNED_WORD_COUNTS_JSON, counts(merged.words))
-            .putString(KEY_LEARNED_BIGRAM_COUNTS_JSON, counts(merged.bigrams))
-            .putString(KEY_LEARNED_TRIGRAM_COUNTS_JSON, counts(merged.trigrams))
-            .putString(KEY_TEXT_REPLACEMENTS, JSONObject(merged.replacements).toString())
-            .putString(KEY_SYNC_BASELINE, String(encodeDictionary(merged), Charsets.UTF_8))
-            .putLong(KEY_LEARNING_RESET_GENERATION, prefs.getLong(KEY_LEARNING_RESET_GENERATION, 0L) + 1)
-            .commit()
-    }
-
-    internal fun dictionarySyncConfiguration(context: Context): Pair<String, String> {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getString(KEY_SYNC_URL, "").orEmpty() to
-            readFeatureSecret(context, SYNC_USERNAME_SECRET)
-    }
-
-    internal fun saveDictionarySyncConfiguration(context: Context, url: String, username: String) {
-        writeFeatureSecret(context, SYNC_USERNAME_SECRET, username)
-        check(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-            .putString(KEY_SYNC_URL, url).commit())
-    }
-
 
     fun loadTypingFeatures(context: Context): TypingFeatures {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -282,9 +256,7 @@ object KeyboardModeSettings {
             oneHandMode = OneHandMode.entries.firstOrNull {
                 it.name == prefs.getString(KEY_ONE_HAND_MODE, null)
             } ?: OneHandMode.CENTER,
-            phraseSuggestions = prefs.getBoolean(KEY_PHRASE_SUGGESTIONS, true),
-            dictationLanguageTag = prefs.getString(KEY_DICTATION_LANGUAGE, null)
-                ?.takeIf { it.isNotBlank() } ?: DEFAULT_DICTATION_LANGUAGE
+            phraseSuggestions = prefs.getBoolean(KEY_PHRASE_SUGGESTIONS, true)
         )
     }
 
@@ -300,7 +272,6 @@ object KeyboardModeSettings {
             .putBoolean(KEY_KEYBOARD_SOUNDS, features.keyboardSounds)
             .putString(KEY_ONE_HAND_MODE, features.oneHandMode.name)
             .putBoolean(KEY_PHRASE_SUGGESTIONS, features.phraseSuggestions)
-            .putString(KEY_DICTATION_LANGUAGE, features.dictationLanguageTag)
             .apply()
     }
 
@@ -906,11 +877,6 @@ object KeyboardModeSettings {
             .apply()
     }
 
-    fun loadVoiceInputEnabled(context: Context): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_VOICE_INPUT_ENABLED, true)
-    }
-
     fun loadNumberRowEnabled(context: Context): Boolean {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_NUMBER_ROW_ENABLED, false)
@@ -961,13 +927,6 @@ object KeyboardModeSettings {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_SWIPE_TRAIL_ENABLED, enabled)
-            .apply()
-    }
-
-    fun saveVoiceInputEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_VOICE_INPUT_ENABLED, enabled)
             .apply()
     }
 

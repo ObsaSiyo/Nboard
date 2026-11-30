@@ -20,7 +20,7 @@ class EditorInputPolicyTest {
             assertFalse(EditorInputPolicy.allowsCorrection(inputType))
             assertFalse(EditorInputPolicy.allowsPrediction(inputType))
             assertFalse(EditorInputPolicy.allowsLearning(inputType, 0))
-            assertFalse(EditorInputPolicy.allowsSwipeAndVoice(inputType))
+            assertFalse(EditorInputPolicy.allowsSwipe(inputType))
         }
     }
 
@@ -30,7 +30,7 @@ class EditorInputPolicyTest {
         assertFalse(EditorInputPolicy.isPassword(normal))
         assertTrue(EditorInputPolicy.allowsCorrection(normal))
         assertTrue(EditorInputPolicy.allowsPrediction(normal))
-        assertTrue(EditorInputPolicy.allowsSwipeAndVoice(normal))
+        assertTrue(EditorInputPolicy.allowsSwipe(normal))
         assertTrue(EditorInputPolicy.allowsLearning(normal, 0))
         assertFalse(EditorInputPolicy.allowsLearning(normal, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING))
     }

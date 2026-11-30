@@ -89,7 +89,7 @@ class FeatureSurfacesIntegrationTest {
             assertTrue("Resize must narrow the actual typing surface", moved.width() < floating.width())
             device.executeShellCommand("screencap -p /data/local/tmp/nboard-floating.png")
             for ((tool, heading) in listOf("Translate" to "Translate", "GIFs" to "Powered By GIPHY",
-                "Languages" to "Languages", "Sync dictionary" to "Sync dictionary")) {
+                "Languages" to "Languages")) {
                 device.openKeyboardTool(tool)
                 assertTrue(device.wait(Until.hasObject(By.text(heading)), 3_000))
                 assertTrue("Open tools must expand the floating surface", rootBounds().width() > moved.width())

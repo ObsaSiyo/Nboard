@@ -1,7 +1,5 @@
 package com.nboard.ime
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -13,11 +11,6 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.util.Locale
 
 class TypingPreferencesActivity : AppCompatActivity() {
     private fun themeStyleFor(mode: AppThemeMode): Int = when (mode) {
@@ -76,12 +69,6 @@ class TypingPreferencesActivity : AppCompatActivity() {
         toggle("Smart punctuation", features.smartPunctuation) { save(features.copy(smartPunctuation = it)) }
         toggle("Keyboard sounds", features.keyboardSounds) { save(features.copy(keyboardSounds = it)) }
         toggle("Phrase suggestions", features.phraseSuggestions) { save(features.copy(phraseSuggestions = it)) }
-        toggle("On-device dictation", preferences.voiceEnabled()) { enabled ->
-            preferences.setVoiceEnabled(enabled)
-            if (enabled && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
-            }
-        }
         addButton("One-handed keyboard: ${features.oneHandMode.name.lowercase().replaceFirstChar { it.titlecase() }}") {
             val options = OneHandMode.entries
             AlertDialog.Builder(this).setTitle("One-handed keyboard")
@@ -89,11 +76,6 @@ class TypingPreferencesActivity : AppCompatActivity() {
                     save(features.copy(oneHandMode = options[which]))
                     dialog.dismiss()
                 }.setNegativeButton("Cancel", null).show()
-        }
-        addButton("Dictation language: ${features.dictationLanguageTag}") { chooseDictationLanguage() }
-        val model = voskModelForLanguage(features.dictationLanguageTag)
-        addButton("Offline speech model: ${model?.let { if (VoskModelStore.isInstalled(this, it)) "${it.label} installed" else "${it.label} not installed" } ?: "language unsupported"}") {
-            manageOfflineSpeechModel()
         }
         rows.addView(NboardUi.label(this, "Text replacements", heading = true))
         features.textReplacements.toSortedMap().forEach { (shortcut, phrase) ->
@@ -141,7 +123,7 @@ class TypingPreferencesActivity : AppCompatActivity() {
         addButton("About, privacy and licences") { startActivity(android.content.Intent(this, AboutActivity::class.java)) }
         addButton("Reset options") { chooseResets() }
         rows.addView(NboardUi.label(this,
-            "Voice model downloads a free English or French model from alphacephei.com only when you choose Download. Dictation then runs entirely on your device. Handwriting and image recognition run locally using ML Kit, which collects SDK diagnostic and usage metadata; it does not upload the ink or image content."))
+            "Handwriting and image recognition run locally using ML Kit, which collects SDK diagnostic and usage metadata; it does not upload the ink or image content."))
     }
 
     private fun toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
@@ -153,107 +135,6 @@ class TypingPreferencesActivity : AppCompatActivity() {
         rows.addView(NboardUi.action(this, label, onClick = action).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-    }
-
-    private fun manageOfflineSpeechModel() {
-        val model = voskModelForLanguage(features.dictationLanguageTag)
-        if (model == null) {
-            AlertDialog.Builder(this).setTitle("Offline speech model")
-                .setMessage("Free offline models are currently available for English and French. Choose one as the dictation language first.")
-                .setPositiveButton("OK", null).show()
-            return
-        }
-        if (VoskModelStore.isInstalled(this, model)) {
-            AlertDialog.Builder(this).setTitle("${model.label} speech model")
-                .setMessage("Installed. Dictation uses this model on-device without a network connection.")
-                .setPositiveButton("Keep", null)
-                .setNegativeButton("Delete model") { _, _ ->
-                    lifecycleScope.launch {
-                        withContext(Dispatchers.IO) { VoskModelStore.delete(this@TypingPreferencesActivity, model) }
-                        refresh()
-                    }
-                }.show()
-            return
-        }
-        AlertDialog.Builder(this).setTitle("Download ${model.label} speech model?")
-            .setMessage("Free Apache-2.0 model (${model.bytes / 1_000_000} MB). Download once from alphacephei.com; speech and transcripts stay on this device. No account or API key.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Download") { _, _ -> downloadOfflineSpeechModel(model) }
-            .show()
-    }
-
-    private fun downloadOfflineSpeechModel(model: VoskModel) {
-        val progress = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100
-            isIndeterminate = true
-        }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Downloading ${model.label} speech model")
-            .setView(progress)
-            .setCancelable(false)
-            .create()
-        dialog.show()
-        lifecycleScope.launch {
-            val result = runCatching {
-                VoskModelStore.install(this@TypingPreferencesActivity, model) { bytes ->
-                    progress.post {
-                        progress.isIndeterminate = false
-                        progress.progress = (bytes * 100 / model.bytes).toInt().coerceIn(0, 100)
-                    }
-                }
-            }
-            dialog.dismiss()
-            if (result.isFailure) {
-                AlertDialog.Builder(this@TypingPreferencesActivity)
-                    .setTitle("Download failed")
-                    .setMessage(result.exceptionOrNull()?.message ?: "Unable to install model")
-                    .setPositiveButton("OK", null).show()
-            }
-            refresh()
-        }
-    }
-
-    private fun chooseDictationLanguage() {
-        val candidates = listOf(features.dictationLanguageTag, Locale.getDefault().toLanguageTag(),
-            "en-US", "en-GB", "fr-FR", "es-ES", "de-DE", "it-IT", "pt-BR", "ja-JP", "ko-KR", "zh-CN")
-            .distinct()
-        val choices = candidates + "Other language tag…"
-        AlertDialog.Builder(this).setTitle("Dictation language")
-            .setItems(choices.toTypedArray()) { _, index ->
-                if (index < candidates.size) save(features.copy(dictationLanguageTag = candidates[index]))
-                else {
-                    val input = EditText(this).apply {
-                        setText(features.dictationLanguageTag)
-                        setSelection(text.length)
-                        hint = "e.g. en-US"
-                        inputType = InputType.TYPE_CLASS_TEXT
-                    }
-                    val dialog = AlertDialog.Builder(this).setTitle("Language tag")
-                        .setView(input).setPositiveButton("Save", null)
-                        .setNegativeButton("Cancel", null).create()
-                    dialog.setOnShowListener {
-                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                            val tag = input.text.toString().trim()
-                            val locale = Locale.forLanguageTag(tag)
-                            if (locale.language.isBlank() || locale.language == "und" || tag.isBlank()) {
-                                input.error = "Enter a valid language tag"
-                            } else {
-                                save(features.copy(dictationLanguageTag = locale.toLanguageTag()))
-                                dialog.dismiss()
-                            }
-                        }
-                    }
-                    dialog.show()
-                }
-            }.show()
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 41) {
-            preferences.setVoiceEnabled(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
-            refresh()
-        }
     }
 
     private fun editReplacement(existing: String?) {

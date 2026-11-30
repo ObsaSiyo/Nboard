@@ -3,17 +3,16 @@ package com.nboard.ime
 import java.io.File
 
 internal enum class KeyboardTool {
-    EDIT, HANDWRITE, SCAN, STICKERS, IMPORT_STICKER, DICTATE, VOICE_MODEL, SETTINGS, CONFIRM_MEDIA,
-    TRANSLATE, LANGUAGE, GEOMETRY, SYNC, TOOLS, LAYOUT, HIDE
+    EDIT, HANDWRITE, SCAN, STICKERS, IMPORT_STICKER, SETTINGS, CONFIRM_MEDIA,
+    TRANSLATE, LANGUAGE, GEOMETRY, TOOLS, LAYOUT, HIDE
 }
-internal enum class ToolPanel { EDIT, HANDWRITING, STICKERS, TRANSLATION, LANGUAGE, GEOMETRY, SYNC, TOOLS, LAYOUT }
+internal enum class ToolPanel { EDIT, HANDWRITING, STICKERS, TRANSLATION, LANGUAGE, GEOMETRY, TOOLS, LAYOUT }
 internal enum class EditorAction { SELECT_ALL, COPY, CUT, PASTE, UNDO, REDO, TOGGLE_SELECTION, LEFT, RIGHT, UP, DOWN, WORD_LEFT, WORD_RIGHT, LINE_START, LINE_END, TRANSLATE_INLINE }
 
 internal data class KeyboardToolsState(
     val available: Boolean,
     val panel: ToolPanel?,
     val oneHandMode: OneHandMode,
-    val voiceActive: Boolean,
     val selecting: Boolean,
     val pendingMedia: MediaValue?,
     val stickers: List<File>
@@ -25,7 +24,6 @@ internal data class KeyboardToolsEnvironment(
     val editorAllowed: Boolean,
     val toolbarAvailable: Boolean,
     val oneHandMode: OneHandMode,
-    val voiceActive: Boolean,
     val selecting: Boolean
 )
 
@@ -44,9 +42,6 @@ internal interface KeyboardToolsActions {
 internal interface KeyboardToolsHost {
     val keyboardPackage: String
     fun environment(): KeyboardToolsEnvironment
-    fun stopDictation()
-    fun toggleDictation()
-    fun requestVoiceModel()
     fun openSettings()
     fun hideKeyboard()
     fun setOneHandMode(mode: OneHandMode)

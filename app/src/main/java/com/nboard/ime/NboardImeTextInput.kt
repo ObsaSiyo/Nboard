@@ -27,12 +27,6 @@ internal fun NboardImeService.syncLearningResetGeneration() {
     typingSession.observedResetGeneration = generation
 }
 
-private fun NboardImeService.cancelDictationBeforeManualInput() {
-    if (isVoiceListening || isVoiceStopping || voiceHasActiveComposition) {
-        stopVoiceInput(forceCancel = true)
-    }
-}
-
 private fun NboardImeService.tryUndoTextReplacement(inputConnection: InputConnection): Boolean {
     val undo = typingSession.pendingReplacement ?: return false
     typingSession.pendingReplacement = null
@@ -167,7 +161,6 @@ internal fun NboardImeService.refreshAutoShiftFromContextAndRerender(forceRerend
 }
 
 internal fun NboardImeService.commitSwipeWord(word: String) {
-    cancelDictationBeforeManualInput()
     featureTextInput?.let { feature ->
         val committed = when (manualShiftMode) {
             ShiftMode.CAPS_LOCK -> word.uppercase(Locale.US)
@@ -218,7 +211,6 @@ internal fun NboardImeService.deleteOneCharacter() {
         else feature.deleteSurroundingTextInCodePoints(1, 0)
         return
     }
-    cancelDictationBeforeManualInput()
     typingSession.lastSpaceAtMs = 0L
     typingSession.lastSpaceEditorSessionId = -1L
     pendingAutoInsertedSentenceSpace = false
@@ -310,7 +302,6 @@ internal fun NboardImeService.previousGraphemeSize(text: String): Int {
 }
 
 internal fun NboardImeService.commitKeyText(text: String) {
-    cancelDictationBeforeManualInput()
     featureTextInput?.let { feature ->
         feature.commitText(text, 1)
         if (consumeOneShotShiftIfNeeded(text)) renderKeyRows()

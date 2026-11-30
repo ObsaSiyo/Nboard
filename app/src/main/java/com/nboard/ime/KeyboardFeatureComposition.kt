@@ -76,8 +76,6 @@ internal object KeyboardFeatureComposition {
         return object : TypingPreferencesStore {
             override fun load() = KeyboardModeSettings.loadTypingFeatures(storage)
             override fun save(features: TypingFeatures) = KeyboardModeSettings.saveTypingFeatures(storage, features)
-            override fun voiceEnabled() = KeyboardModeSettings.loadVoiceInputEnabled(storage)
-            override fun setVoiceEnabled(enabled: Boolean) = KeyboardModeSettings.saveVoiceInputEnabled(storage, enabled)
             override fun reset(options: Set<ResetOption>) = KeyboardModeSettings.reset(storage, options)
         }
     }
@@ -102,7 +100,7 @@ internal object KeyboardFeatureComposition {
         }
         private val controller = KeyboardToolsController(AndroidToolHost(service)) {
             panelUsesTypingKeys = when (it.panel) {
-                ToolPanel.TRANSLATION, ToolPanel.LANGUAGE, ToolPanel.SYNC, ToolPanel.GEOMETRY -> true
+                ToolPanel.TRANSLATION, ToolPanel.LANGUAGE, ToolPanel.GEOMETRY -> true
                 else -> false
             }
             view?.render(it)
@@ -333,41 +331,6 @@ internal object KeyboardFeatureComposition {
                     val render: @Composable () -> Unit = { TranslationScreen(runtime.state.value, runtime.dispatch, close) }
                     render
                 }
-                ToolPanel.SYNC -> {
-                    val initial = try {
-                        val (url, username) = KeyboardModeSettings.dictionarySyncConfiguration(service)
-                        initialDictionarySyncState(url, username)
-                    } catch (_: Exception) {
-                        initialDictionarySyncState().copy(status = "Saved credentials could not be read. Enter your WebDAV settings again.")
-                    }
-                    val ports = DictionarySyncPorts(
-                        capture = { withContext(Dispatchers.Main) {
-                            service.savePredictionLearning(force = true)
-                            KeyboardModeSettings.readDictionaryLocal(service)
-                        } },
-                        apply = { expected, merged -> withContext(Dispatchers.Main) {
-                            service.savePredictionLearning(force = true)
-                            KeyboardModeSettings.applyDictionaryLocal(service, expected, merged).also { applied ->
-                                if (applied) {
-                                    service.reloadTypingFeatureSettings()
-                                    service.loadPredictionLearning()
-                                    service.loadRejectedCorrections()
-                                }
-                            }
-                        } },
-                        read = ::webDavRead,
-                        write = ::webDavWrite,
-                        savedPassword = { readFeatureSecret(service, KeyboardModeSettings.SYNC_PASSWORD_SECRET) },
-                        saveSettings = { url, username, password ->
-                            KeyboardModeSettings.saveDictionarySyncConfiguration(service, url, username)
-                            if (password != null) writeFeatureSecret(service, KeyboardModeSettings.SYNC_PASSWORD_SECRET, password)
-                        }
-                    )
-                    val runtime = featureRuntime(initial, scope, ::reduceDictionarySync) {
-                        withContext(Dispatchers.IO) { runDictionarySyncEffect(it, ports) }
-                    }
-                    ({ DictionarySyncScreen(runtime.state.value, runtime.dispatch, close) })
-                }
                 else -> error("Panel $kind is not a functional feature")
             }
             val content = composeContent(context, service) {
@@ -392,16 +355,10 @@ internal object KeyboardFeatureComposition {
             val allowed = info != null && service.isUserStorageUnlocked() && !EditorInputPolicy.isPassword(info.inputType)
             return KeyboardToolsEnvironment(target(info), service.editorSessionId, allowed,
                 allowed && !service.isAiMode && !service.isClipboardOpen && !service.isEmojiMode && !service.isGenerating,
-                service.typingFeatures.oneHandMode, service.isVoiceListening || service.isVoiceStopping,
+                service.typingFeatures.oneHandMode,
                 service.trackpadSelectionEnabled)
         }
 
-        override fun stopDictation() = service.stopVoiceInput(forceCancel = true)
-        override fun toggleDictation() {
-            if (service.isVoiceListening || service.isVoiceStopping) service.stopVoiceInput(false)
-            else service.startVoiceInput()
-        }
-        override fun requestVoiceModel() = service.requestOfflineVoiceModelDownload()
         override fun openSettings() {
             service.startActivity(Intent(service, TypingPreferencesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
