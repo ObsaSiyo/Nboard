@@ -7,6 +7,9 @@ Apache License 2.0
   OkHttp
   Coil
   sqlite-vec (Apache-2.0 / MIT dual licence; Apache text in sqlite-vec-LICENSE-APACHE.txt), built from source for Android
+  Vosk Android speech recognizer (Apache-2.0): https://github.com/alphacep/vosk-api
+  Vosk small English (en-us-0.15) and French (fr-0.22) speech models (Apache-2.0): https://alphacephei.com/vosk/models
+  JNA (Apache-2.0 / LGPL-2.1 dual licence; used under Apache-2.0): https://github.com/java-native-access/jna
 
 Google ML Kit (Translate, Digital Ink, Text Recognition, Subject Segmentation)
   Provided under the ML Kit terms: https://developers.google.com/ml-kit/terms

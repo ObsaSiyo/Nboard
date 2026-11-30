@@ -256,6 +256,10 @@ class NboardImeService : InputMethodService() {
     internal var hasPredictionSuggestions = false
     internal var stickerSuggestion: java.io.File? = null
     internal var correctionsOffPackages: Set<String> = emptySet()
+    internal val voskEngine = VoskDictationEngine()
+    internal var voskActive = false
+    internal var voskGeneration = 0L
+    internal var voskLoadJob: Job? = null
     internal var scriptComposer: ScriptComposer? = null
     internal var scriptComposerPackId: String? = null
     internal var keyHeightPercent = KeyHeightSetting.DEFAULT_PERCENT

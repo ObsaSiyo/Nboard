@@ -27,10 +27,16 @@ internal fun NboardImeService.startVoiceInput() {
             toast("Dictation is unavailable in this field or keyboard mode")
             return
         }
+        val localModel = voskModelForLanguage(typingFeatures.dictationLanguageTag)
+        if (localModel != null && VoskModelStore.isInstalled(this, localModel)) {
+            startVoskDictation()
+            return
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
         ) {
-            toast("On-device dictation is unavailable on this device (Android 12 or later required)")
+            // No system model: use the free bundled engine instead.
+            startVoskDictation()
             return
         }
         if (!hasRecordAudioPermission()) {
@@ -59,24 +65,11 @@ internal fun NboardImeService.startVoiceInput() {
     }
 
 internal fun NboardImeService.requestOfflineVoiceModelDownload() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-        !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
-    ) {
-        toast("Android 13 or later with on-device speech recognition is required to request a voice model")
-        return
-    }
-    val recognizer = ensureVoiceRecognizer() ?: return
-    runCatching {
-        recognizer.triggerModelDownload(buildVoiceRecognizerIntent())
-    }.onSuccess {
-        toast("Voice model download requested from Android; availability depends on system speech services")
-    }.onFailure {
-        Log.w(TAG, "Failed to request offline voice model", it)
-        toast("Android could not request the offline voice model")
-    }
+    requestVoskModelFromSettings()
 }
 
 internal fun NboardImeService.stopVoiceInput(forceCancel: Boolean) {
+        if (stopVoskInput(forceCancel)) return
         val recognizer = activeVoiceRecognizer
         if (!forceCancel && !isVoiceListening && !isVoiceStopping) {
             return
@@ -137,7 +130,9 @@ internal fun NboardImeService.scheduleVoiceFinalizeFallback() {
         voiceFinalizeFallbackJob?.cancel()
         voiceFinalizeFallbackJob = serviceScope.launch(Dispatchers.Main) {
             delay(VOICE_FINALIZE_FALLBACK_MS)
-            if (!isVoiceStopping) {
+            if (!isVoiceStopping) return@launch
+            if (voskActive) {
+                finishVosk()
                 return@launch
             }
             finalizeVoiceComposition()
@@ -292,6 +287,7 @@ internal fun NboardImeService.restartVoiceListening() {
 
 internal fun NboardImeService.destroyVoiceRecognizer() {
         cancelVoiceStopJobs()
+        voskEngine.release()
         activeVoiceRecognizer?.let { recognizer ->
             runCatching { recognizer.destroy() }
         }

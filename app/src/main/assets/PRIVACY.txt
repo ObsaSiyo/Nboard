@@ -8,6 +8,7 @@ What stays on your device
 What can leave your device, only when you use it
 - AI features: your prompt (and selected text you send) goes to the provider you configure with your own API key. No key, no request.
 - Translation and handwriting models: Google ML Kit downloads language models; ML Kit may send diagnostic and usage metadata to Google.
+- Offline speech model: only when you tap Download, Nboard downloads the selected English or French model from alphacephei.com. Speech recognition and transcripts then stay on-device; you can delete the model in Typing settings.
 - Dictionary sync: if you enable it, an end-to-end encrypted copy (AES-GCM, key from your passphrase, which is never stored) is uploaded to the WebDAV address you enter.
 - GIF and sticker generation services you configure receive the query or prompt you submit.
 - Update check: only when you tap "Check for updates"; it asks GitHub for the latest release number.
