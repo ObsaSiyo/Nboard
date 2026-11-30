@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<layout-pack
+    id="community.korean.dubeolsik"
+    name="Korean (Dubeolsik)"
+    bottomStyle="gboard"
+    qwertyLike="true">
+
+    <row1>ㅂ ㅈ ㄷ ㄱ ㅅ ㅛ ㅕ ㅑ ㅐ ㅔ</row1>
+    <row2>ㅁ ㄴ ㅇ ㄹ ㅎ ㅗ ㅓ ㅏ ㅣ</row2>
+    <row3>ㅋ ㅌ ㅊ ㅍ ㅠ ㅜ ㅡ</row3>
+
+    <!-- Hold a key for its doubled / extended form. Syllables are composed automatically. -->
+    <variants>
+        <key value="ㅂ">ㅃ</key>
+        <key value="ㅈ">ㅉ</key>
+        <key value="ㄷ">ㄸ</key>
+        <key value="ㄱ">ㄲ</key>
+        <key value="ㅅ">ㅆ</key>
+        <key value="ㅐ">ㅒ</key>
+        <key value="ㅔ">ㅖ</key>
+    </variants>
+</layout-pack>

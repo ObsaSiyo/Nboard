@@ -213,6 +213,7 @@ internal fun NboardImeService.deleteOneCharacter() {
     typingSession.lastSpaceAtMs = 0L
     typingSession.lastSpaceEditorSessionId = -1L
     pendingAutoInsertedSentenceSpace = false
+    if (backspaceScriptComposition()) return
     if (isAiPromptInputActive()) {
         val editable = aiPromptInput.text
         val start = aiPromptInput.selectionStart
@@ -314,6 +315,7 @@ internal fun NboardImeService.commitKeyText(text: String) {
         appendEmojiSearchText(text)
         return
     }
+    if (composeScriptKey(text)) return
     if (!isAiMode && !isClipboardOpen && !isEmojiMode && allowsEditorPrediction() &&
         languageInput?.type(text) == true
     ) {

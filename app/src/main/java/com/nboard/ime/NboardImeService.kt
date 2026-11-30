@@ -256,6 +256,8 @@ class NboardImeService : InputMethodService() {
     internal var hasPredictionSuggestions = false
     internal var stickerSuggestion: java.io.File? = null
     internal var correctionsOffPackages: Set<String> = emptySet()
+    internal var scriptComposer: ScriptComposer? = null
+    internal var scriptComposerPackId: String? = null
     internal var keyHeightPercent = KeyHeightSetting.DEFAULT_PERCENT
     private var splitLetters = false
     internal var predictionRenderCache: PredictionRenderCache? = null
@@ -428,6 +430,7 @@ class NboardImeService : InputMethodService() {
         if (!initializeUnlockedStateIfAvailable()) return
         if (usingBasicInputView) setInputView(onCreateInputView())
         inlineAutofill?.startInputView()
+        scriptComposer?.reset()
         if (unlockedStateInitialized) serviceScope.launch(Dispatchers.Default) { autoCorrectEngine.preload() }
         updateSmartTypingBehavior(info)
         reloadTypingSettings()
@@ -702,6 +705,7 @@ class NboardImeService : InputMethodService() {
             candidatesStart,
             candidatesEnd
         )
+        if (candidatesStart < 0 && scriptComposer?.composing?.isNotEmpty() == true) scriptComposer?.reset()
         editorSelectionStart = newSelStart
         editorSelectionEnd = newSelEnd
         if (oldSelStart != newSelStart || oldSelEnd != newSelEnd) {

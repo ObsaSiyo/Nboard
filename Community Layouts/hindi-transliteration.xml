@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<layout-pack
+    id="community.hindi.transliteration"
+    name="Hindi (type in English letters)"
+    bottomStyle="gboard"
+    qwertyLike="true">
+
+    <row1>q w e r t y u i o p</row1>
+    <row2>a s d f g h j k l</row2>
+    <row3>z x c v b n m</row3>
+
+    <!-- Type "namaste" and it becomes नमस्ते. Capitals pick retroflex/long forms: T D N A I U R. -->
+    <variants>
+        <key value="t">T</key>
+        <key value="d">D</key>
+        <key value="n">N</key>
+        <key value="a">A</key>
+        <key value="i">I</key>
+        <key value="u">U</key>
+        <key value="r">R</key>
+        <key value="s">S</key>
+    </variants>
+</layout-pack>
