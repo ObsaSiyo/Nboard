@@ -24,8 +24,8 @@ android {
         applicationId = "com.nboard.ime"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.6.0-fork.1"
+        versionCode = 12
+        versionName = "1.6.0-fork.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GEMINI_API_KEY", "\"${localProperty("GEMINI_API_KEY")}\"")
