@@ -12,6 +12,14 @@ All notable changes to this project are documented in this file.
 - Explicitly downloadable multilingual handwriting, local text scanning from images, and imported stickers.
 - On-device-only dictation with spoken punctuation and guarded English/French editing commands; no cloud speech fallback.
 - An editable OpenPencil design system with Light, Dark, and AMOLED components and shared accessible Android controls.
+- Swipe typing ranked against a frequency-ordered vocabulary; typo correction with an on-device sqlite-vec index and memory-mapped bigrams; mixed-language autocorrect.
+- Editable personal dictionary (search, add, rename, delete, JSON export/import), granular reset options, and per-app autocorrect toggles.
+- Two-finger swipe undo/redo, sticker suggestions after tagged emoji, emoji skin tones and kaomoji search, word/line jumps and EN/FR inline translation in the edit panel.
+- Key height setting, system-text-size scaling, landscape compaction, optional split layout, accent palettes, high-contrast bold keys.
+- TalkBack/Switch Access actions and spoken names for icon keys; predictive back opt-in; low-memory release of native resources.
+- AI tone presets (Formal, Friendly, Concise, Confident, Polite).
+- About screen with licences, privacy statement and a manual update check.
+- Community layouts: Korean Dubeolsik (Hangul composition) and Hindi transliteration.
 
 ### Fixed
 - Disabled correction, prediction, swipe, voice, and learning in password fields; respected private-editor learning restrictions.
