@@ -1,0 +1,1 @@
+Smaller APK (44 MB) with a trie-based typo corrector: two-edit typos are fixed far more often, with no native search index. Includes the key-tap crash fix and the hide-keyboard arrow.
