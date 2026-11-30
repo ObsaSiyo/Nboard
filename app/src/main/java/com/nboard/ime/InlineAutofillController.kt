@@ -28,6 +28,8 @@ internal class InlineAutofillController(private val service: NboardImeService) {
     private val slots = ArrayList<FrameLayout>()
     private var responseGeneration = 0L
     private var acceptingResponses = false
+    private var tooltipSpec: InlinePresentationSpec? = null
+    private var tooltipPopup: android.widget.PopupWindow? = null
 
     val hasVisibleSuggestions: Boolean
         get() = acceptingResponses && service.isUserStorageUnlocked() &&
@@ -82,8 +84,15 @@ internal class InlineAutofillController(private val service: NboardImeService) {
             Size(minWidth, service.dp(48)),
             Size(maxWidth, service.dp(64))
         ).setStyle(styles).build()
+        // A different size makes the tooltip spec distinguishable from chip specs when the response arrives.
+        val tooltip = InlinePresentationSpec.Builder(
+            Size(minWidth, service.dp(56)),
+            Size(maxWidth, service.dp(96))
+        ).setStyle(styles).build()
+        tooltipSpec = tooltip
         return InlineSuggestionsRequest.Builder(listOf(spec))
             .setMaxSuggestionCount(MAX_SUGGESTIONS)
+            .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setInlineTooltipPresentationSpec(tooltip) }
             .build()
     }
 
@@ -92,7 +101,9 @@ internal class InlineAutofillController(private val service: NboardImeService) {
         if (!acceptingResponses || !service.isUserStorageUnlocked()) return false
         val generation = responseGeneration
         val editorSession = service.editorSessionId
-        val (pinned, regular) = response.inlineSuggestions.partition { it.info.isPinned }
+        val (tooltips, chips) = response.inlineSuggestions.partition { it.info.inlinePresentationSpec == tooltipSpec }
+        tooltips.firstOrNull()?.let { showTooltip(it, generation, editorSession) }
+        val (pinned, regular) = chips.partition { it.info.isPinned }
         // Pinned suggestions (e.g. the password manager entry) stay first and never crowd out matches.
         (pinned + regular.take(MAX_SUGGESTIONS)).forEach { suggestion ->
             // Slots preserve provider order even when inflation callbacks arrive out of order.
@@ -129,7 +140,41 @@ internal class InlineAutofillController(private val service: NboardImeService) {
         return true
     }
 
+    /** Providers (e.g. a password manager's "tap to fill" hint) send one tooltip; show it briefly above the chips. */
+    private fun showTooltip(suggestion: android.view.inputmethod.InlineSuggestion, generation: Long, editorSession: Long) {
+        val anchor = scroll ?: return
+        try {
+            suggestion.inflate(
+                service,
+                Size(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+                service.mainExecutor
+            ) { content ->
+                if (content == null || !acceptingResponses || generation != responseGeneration ||
+                    editorSession != service.editorSessionId || !anchor.isAttachedToWindow
+                ) return@inflate
+                dismissTooltip()
+                val popup = android.widget.PopupWindow(content, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, false)
+                popup.isTouchable = false
+                tooltipPopup = popup
+                anchor.post {
+                    if (tooltipPopup === popup && anchor.isAttachedToWindow) {
+                        runCatching { popup.showAsDropDown(anchor, 0, -(anchor.height + service.dp(64))) }
+                        anchor.postDelayed({ if (tooltipPopup === popup) dismissTooltip() }, TOOLTIP_MS)
+                    }
+                }
+            }
+        } catch (_: RuntimeException) {
+            Log.w("NboardAutofill", "Unable to display an inline autofill tooltip")
+        }
+    }
+
+    private fun dismissTooltip() {
+        tooltipPopup?.let { runCatching { it.dismiss() } }
+        tooltipPopup = null
+    }
+
     private fun clearSuggestions() {
+        dismissTooltip()
         responseGeneration++
         container?.removeAllViews()
         slots.clear()
@@ -144,5 +189,6 @@ internal class InlineAutofillController(private val service: NboardImeService) {
 
     private companion object {
         const val MAX_SUGGESTIONS = 10
+        const val TOOLTIP_MS = 6_000L
     }
 }
