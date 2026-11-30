@@ -15,10 +15,12 @@ internal interface ScriptComposer {
 
 private const val KOREAN_PACK = "community.korean.dubeolsik"
 private const val HINDI_PACK = "community.hindi.transliteration"
+private const val ARABIC_PACK = "community.arabic.transliteration"
 
 internal fun scriptComposerFor(layoutPackId: String): ScriptComposer? = when (layoutPackId) {
     KOREAN_PACK -> HangulComposer()
     HINDI_PACK -> DevanagariComposer()
+    ARABIC_PACK -> ArabicComposer()
     else -> null
 }
 
@@ -222,4 +224,51 @@ internal fun NboardImeService.backspaceScriptComposition(): Boolean {
     connection.setComposingText(remaining, 1)
     if (remaining.isEmpty()) connection.finishComposingText()
     return true
+}
+
+/** Latin letters to Arabic script, one word at a time (chat-alphabet style, vowels mostly implied). */
+internal class ArabicComposer : ScriptComposer {
+    private val buffer = StringBuilder()
+    override fun accepts(char: Char) = char in 'a'..'z' || char in 'A'..'Z'
+    override val composing: String get() = transliterateArabic(buffer.toString())
+    override fun feed(char: Char): ComposerOutput { buffer.append(char); return ComposerOutput("", composing) }
+    override fun backspace(): String? {
+        if (buffer.isEmpty()) return null
+        buffer.setLength(buffer.length - 1)
+        return composing
+    }
+    override fun reset() = buffer.setLength(0)
+}
+
+private val arabicDigraphs = mapOf(
+    "sh" to "ش", "kh" to "خ", "gh" to "غ", "th" to "ث", "dh" to "ذ", "ch" to "تش",
+    "aa" to "ا", "ee" to "ي", "ii" to "ي", "oo" to "و", "uu" to "و", "ou" to "و"
+)
+private val arabicLetters = mapOf(
+    'b' to "ب", 't' to "ت", 'j' to "ج", 'H' to "ح", 'h' to "ه", 'd' to "د", 'r' to "ر", 'z' to "ز", 's' to "س",
+    'S' to "ص", 'D' to "ض", 'T' to "ط", 'Z' to "ظ", 'f' to "ف", 'q' to "ق", 'k' to "ك", 'l' to "ل", 'm' to "م",
+    'n' to "ن", 'w' to "و", 'y' to "ي", 'g' to "غ", 'p' to "ب", 'v' to "ف", 'c' to "ك", 'x' to "كس", 'K' to "خ",
+    'A' to "ع", 'E' to "ء"
+)
+private val shortVowels = setOf('a', 'e', 'i', 'o', 'u')
+
+internal fun transliterateArabic(input: String): String {
+    val out = StringBuilder()
+    var i = 0
+    while (i < input.length) {
+        val pair = if (i + 2 <= input.length) arabicDigraphs[input.substring(i, i + 2)] else null
+        if (pair != null) { out.append(pair); i += 2; continue }
+        val c = input[i]
+        val letter = arabicLetters[c]
+        when {
+            letter != null -> out.append(letter)
+            c in shortVowels && (i == 0) -> out.append("ا")
+            c in shortVowels && i == input.length - 1 ->
+                out.append(when (c) { 'a' -> "ا"; 'i', 'e' -> "ي"; else -> "و" })
+            c in shortVowels -> Unit // short vowels are not written inside a word
+            else -> out.append(c)
+        }
+        i++
+    }
+    return out.toString()
 }

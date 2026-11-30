@@ -20,4 +20,32 @@
         <item name="colorActionPrimaryBg">#4B5563</item>
         <item name="colorActionPrimaryPressedBg">#374151</item>
     </style>
+    <style name="ThemeOverlay.Nboard.Accent.Rose" parent="">
+        <item name="colorActionPrimaryBg">#D6336C</item>
+        <item name="colorActionPrimaryPressedBg">#B02558</item>
+    </style>
+    <style name="ThemeOverlay.Nboard.Accent.Teal" parent="">
+        <item name="colorActionPrimaryBg">#0F8B8D</item>
+        <item name="colorActionPrimaryPressedBg">#0B6C6E</item>
+    </style>
+    <style name="ThemeOverlay.Nboard.Accent.Cyan" parent="">
+        <item name="colorActionPrimaryBg">#0891B2</item>
+        <item name="colorActionPrimaryPressedBg">#06708A</item>
+    </style>
+    <style name="ThemeOverlay.Nboard.Accent.Indigo" parent="">
+        <item name="colorActionPrimaryBg">#4F46E5</item>
+        <item name="colorActionPrimaryPressedBg">#3D36B8</item>
+    </style>
+    <style name="ThemeOverlay.Nboard.Accent.Lime" parent="">
+        <item name="colorActionPrimaryBg">#5C940D</item>
+        <item name="colorActionPrimaryPressedBg">#487509</item>
+    </style>
+    <style name="ThemeOverlay.Nboard.Accent.Orange" parent="">
+        <item name="colorActionPrimaryBg">#E8590C</item>
+        <item name="colorActionPrimaryPressedBg">#BA470A</item>
+    </style>
+    <style name="ThemeOverlay.Nboard.Accent.Pink" parent="">
+        <item name="colorActionPrimaryBg">#E64980</item>
+        <item name="colorActionPrimaryPressedBg">#B93A66</item>
+    </style>
 </resources>

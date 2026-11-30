@@ -1535,9 +1535,9 @@ class NboardImeService : InputMethodService() {
                 applyInterTypeface(this)
                 setTextColor(uiColor(R.color.key_text))
                 background = uiDrawable(R.drawable.bg_popup_option)
-                minWidth = dp(40)
+                minWidth = keyHeightPx(40)
                 setPadding(dp(8), dp(8), dp(8), dp(8))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)).also {
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, keyHeightPx(40)).also {
                     it.marginEnd = dp(4)
                 }
             }

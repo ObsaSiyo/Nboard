@@ -64,4 +64,13 @@ class ScriptComposerTest {
         assertEquals(true, scriptComposerFor("community.hindi.transliteration") is DevanagariComposer)
         assertNull(scriptComposerFor("builtin.qwerty.gboard"))
     }
+
+    @Test
+    fun arabicTransliterationFollowsChatAlphabetConventions() {
+        assertEquals("سلام", transliterateArabic("salaam"))
+        assertEquals("مرحبا", transliterateArabic("marHaba"))
+        assertEquals("شكرا", transliterateArabic("shukra"))
+        assertEquals("كتاب", transliterateArabic("kitaab"))
+        assertEquals(true, scriptComposerFor("community.arabic.transliteration") is ArabicComposer)
+    }
 }

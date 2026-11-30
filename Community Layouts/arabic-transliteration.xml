@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<layout-pack
+    id="community.arabic.transliteration"
+    name="Arabic (type in English letters)"
+    bottomStyle="gboard"
+    qwertyLike="true">
+
+    <row1>q w e r t y u i o p</row1>
+    <row2>a s d f g h j k l</row2>
+    <row3>z x c v b n m</row3>
+
+    <!-- Type "marHaba" and it becomes مرحبا. Double a/e/o for long vowels. Capitals: H=ح S=ص D=ض T=ط Z=ظ A=ع E=ء K=خ. -->
+    <variants>
+        <key value="h">H</key>
+        <key value="s">S</key>
+        <key value="d">D</key>
+        <key value="t">T</key>
+        <key value="z">Z</key>
+        <key value="a">A</key>
+        <key value="e">E</key>
+        <key value="k">K</key>
+    </variants>
+</layout-pack>
