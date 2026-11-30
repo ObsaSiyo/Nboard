@@ -41,6 +41,11 @@ internal class KeyboardToolsController(
     }
 
     override fun tool(tool: KeyboardTool) {
+        // Dismissing is never gated on the editor: it must work in password and restricted fields too.
+        if (tool == KeyboardTool.HIDE) {
+            if (!disposed) host.hideKeyboard()
+            return
+        }
         if (disposed || !host.environment().editorAllowed) return
         when (tool) {
             KeyboardTool.TOOLS -> if (panel == ToolPanel.TOOLS) closePanel() else openPanel(ToolPanel.TOOLS)
@@ -61,6 +66,7 @@ internal class KeyboardToolsController(
             KeyboardTool.VOICE_MODEL -> host.requestVoiceModel()
             KeyboardTool.SETTINGS -> host.openSettings()
             KeyboardTool.CONFIRM_MEDIA -> confirmMedia()
+            KeyboardTool.HIDE -> Unit
         }
     }
 

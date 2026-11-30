@@ -477,6 +477,7 @@ internal object KeyboardFeatureComposition {
         override fun openSettings() {
             service.startActivity(Intent(service, TypingPreferencesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+        override fun hideKeyboard() = service.requestHideSelf(0)
         override fun setOneHandMode(mode: OneHandMode) {
             service.toolsController?.dock()
             service.updateOneHandMode(mode)

@@ -4,7 +4,7 @@ import java.io.File
 
 internal enum class KeyboardTool {
     EDIT, HANDWRITE, SCAN, STICKERS, IMPORT_STICKER, DICTATE, VOICE_MODEL, SETTINGS, CONFIRM_MEDIA,
-    TRANSLATE, GIFS, CREATE_STICKER, LANGUAGE, GEOMETRY, SYNC, CODES, TOOLS, LAYOUT
+    TRANSLATE, GIFS, CREATE_STICKER, LANGUAGE, GEOMETRY, SYNC, CODES, TOOLS, LAYOUT, HIDE
 }
 internal enum class ToolPanel { EDIT, HANDWRITING, STICKERS, TRANSLATION, GIFS, CREATION, LANGUAGE, GEOMETRY, SYNC, CODES, TOOLS, LAYOUT }
 internal enum class EditorAction { SELECT_ALL, COPY, CUT, PASTE, UNDO, REDO, TOGGLE_SELECTION, LEFT, RIGHT, UP, DOWN, WORD_LEFT, WORD_RIGHT, LINE_START, LINE_END, TRANSLATE_INLINE }
@@ -48,6 +48,7 @@ internal interface KeyboardToolsHost {
     fun toggleDictation()
     fun requestVoiceModel()
     fun openSettings()
+    fun hideKeyboard()
     fun setOneHandMode(mode: OneHandMode)
     fun performEdit(action: EditorAction): Boolean
     fun insertText(text: String): Boolean

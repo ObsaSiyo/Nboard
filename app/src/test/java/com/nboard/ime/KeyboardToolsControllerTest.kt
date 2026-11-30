@@ -47,10 +47,19 @@ class KeyboardToolsControllerTest {
         assertTrue(host.inserted.isEmpty())
     }
 
+    @Test fun hideWorksEvenWhereTheEditorIsRestricted() {
+        val host = RecordingHost(source)
+        val controller = KeyboardToolsController(host) {}
+        host.environment = host.environment.copy(editorAllowed = false, toolbarAvailable = false)
+        controller.tool(KeyboardTool.HIDE)
+        assertEquals(1, host.hidden)
+    }
+
     private class RecordingHost(target: EditorTarget) : KeyboardToolsHost {
         override val keyboardPackage = "keyboard.app"
         var environment = KeyboardToolsEnvironment(target, 1, true, true, OneHandMode.CENTER, false, false)
         val inserted = mutableListOf<String>()
+        var hidden = 0
         var result: ((MediaValue?) -> Unit)? = null
         lateinit var refresh: () -> Unit
         override fun environment() = environment
@@ -61,6 +70,7 @@ class KeyboardToolsControllerTest {
         override fun toggleDictation() = error("Unexpected dictation action")
         override fun requestVoiceModel() = error("Unexpected model request")
         override fun openSettings() = error("Unexpected settings navigation")
+        override fun hideKeyboard() { hidden++ }
         override fun setOneHandMode(mode: OneHandMode) = error("Unexpected layout action")
         override fun performEdit(action: EditorAction): Boolean = error("Unexpected editor action")
         override fun insertSticker(file: File): Boolean = error("Unexpected sticker insertion")

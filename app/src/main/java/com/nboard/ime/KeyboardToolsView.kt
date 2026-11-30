@@ -52,12 +52,17 @@ internal class KeyboardToolsView(
     private var generation = 0L
     private var renderedState: KeyboardToolsState? = null
 
+    private val toolCells = mutableListOf<View>()
+
     init {
         row.removeAllViews()
+        row.gravity = Gravity.END
         toolsButton = addIcon("Tools", R.drawable.ic_tools_grid, KeyboardTool.TOOLS)
         editButton = addIcon("Edit", R.drawable.ic_text_cursor_lucide, KeyboardTool.EDIT)
         translateButton = addIcon("Translate", R.drawable.ic_languages_lucide, KeyboardTool.TRANSLATE)
         dictateButton = addIcon("Dictate", R.drawable.ic_mic_lucide, KeyboardTool.DICTATE)
+        // Stays visible in every mode (emoji, clipboard, AI, password fields) so the keyboard can always be dismissed.
+        addIcon("Hide keyboard", R.drawable.ic_chevron_down_lucide, KeyboardTool.HIDE, always = true)
         pendingButton = button("Insert scanned text") { actions.tool(KeyboardTool.CONFIRM_MEDIA) }.also {
             it.visibility = View.GONE
             toolbar.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -67,7 +72,8 @@ internal class KeyboardToolsView(
 
     fun render(state: KeyboardToolsState) {
         if (state == renderedState) return
-        toolbar.isVisible = state.available
+        toolbar.isVisible = true
+        toolCells.forEach { it.isVisible = state.available }
         val desiredPanel = state.panel.takeIf { state.available }
         if (shownPanel != desiredPanel || desiredPanel == ToolPanel.STICKERS && shownStickers != state.stickers) {
             hidePanel()
@@ -133,7 +139,7 @@ internal class KeyboardToolsView(
                 ViewGroup.LayoutParams.WRAP_CONTENT).also { it.marginEnd = dp(4) }
         }
 
-    private fun addIcon(label: String, icon: Int, tool: KeyboardTool): AppCompatImageButton {
+    private fun addIcon(label: String, icon: Int, tool: KeyboardTool, always: Boolean = false): AppCompatImageButton {
         val control = AppCompatImageButton(context).apply {
             setImageResource(icon)
             setBackgroundResource(R.drawable.nboard_tool_background)
@@ -146,9 +152,15 @@ internal class KeyboardToolsView(
             tooltipText = label
             setOnClickListener { actions.tool(tool) }
         }
-        row.addView(FrameLayout(context).apply {
+        val cell = FrameLayout(context).apply {
             addView(control, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER))
-        }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        }
+        if (always) {
+            row.addView(cell, LinearLayout.LayoutParams(dp(56), dp(48), 0f))
+        } else {
+            toolCells.add(cell)
+            row.addView(cell, LinearLayout.LayoutParams(0, dp(48), 1f))
+        }
         return control
     }
 

@@ -66,10 +66,15 @@ internal class TwoFingerSwipeLayout @JvmOverloads constructor(
     private var consuming = false
     private var excludedGesture = false
 
+    /** The spacebar lives outside this layout, so compare in screen coordinates rather than assuming ancestry. */
     private fun isInside(view: View, event: MotionEvent, index: Int): Boolean {
-        val rect = android.graphics.Rect(0, 0, view.width, view.height)
-        offsetDescendantRectToMyCoords(view, rect)
-        return rect.contains(event.getX(index).toInt(), event.getY(index).toInt())
+        val target = IntArray(2)
+        val own = IntArray(2)
+        view.getLocationOnScreen(target)
+        getLocationOnScreen(own)
+        val x = own[0] + event.getX(index).toInt()
+        val y = own[1] + event.getY(index).toInt()
+        return x in target[0] until target[0] + view.width && y in target[1] until target[1] + view.height
     }
 
     private fun observe(event: MotionEvent): TwoFingerSwipe? {
