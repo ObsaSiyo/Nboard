@@ -18,7 +18,17 @@ internal enum class InlineInputTarget {
 internal enum class QuickAiAction {
     SUMMARIZE,
     FIX_GRAMMAR,
-    EXPAND
+    EXPAND,
+    TONE
+}
+
+/** Rewrite styles offered by the Tone button; each is a complete instruction for the model. */
+internal enum class TonePreset(val label: String, val instruction: String) {
+    FORMAL("Formal", "Rewrite in a formal, professional tone."),
+    FRIENDLY("Friendly", "Rewrite in a warm, friendly, casual tone."),
+    CONCISE("Concise", "Rewrite to be as short and direct as possible without losing the meaning."),
+    CONFIDENT("Confident", "Rewrite in a confident, assertive tone."),
+    POLITE("Polite", "Rewrite in a courteous, polite tone.")
 }
 
 internal data class ModeOption(val mode: BottomKeyMode, val iconRes: Int)

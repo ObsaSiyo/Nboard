@@ -217,7 +217,7 @@ internal fun NboardImeService.submitAiPrompt() {
     job.start()
 }
 
-internal fun NboardImeService.runQuickAiAction(action: QuickAiAction) {
+internal fun NboardImeService.runQuickAiAction(action: QuickAiAction, instruction: String? = null) {
     if (isGenerating || !isAiAllowedInCurrentContext()) return
 
     if (!textGenerationClient.isConfigured) {
@@ -247,6 +247,10 @@ internal fun NboardImeService.runQuickAiAction(action: QuickAiAction) {
         )
         QuickAiAction.EXPAND -> buildLanguagePreservingSelectionPrompt(
             instruction = "Expand this text with more detail while keeping the same meaning.",
+            selectedText = sourceText
+        )
+        QuickAiAction.TONE -> buildLanguagePreservingSelectionPrompt(
+            instruction = instruction ?: return,
             selectedText = sourceText
         )
     }

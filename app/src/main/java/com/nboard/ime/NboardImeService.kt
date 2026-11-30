@@ -129,6 +129,7 @@ class NboardImeService : InputMethodService() {
     internal lateinit var aiSummarizeButton: Button
     internal lateinit var aiFixGrammarButton: Button
     internal lateinit var aiExpandButton: Button
+    internal lateinit var aiToneButton: Button
     internal lateinit var aiPromptRow: FrameLayout
     internal lateinit var aiPromptToggleButton: ImageButton
     internal lateinit var aiPromptInput: EditText
@@ -762,6 +763,7 @@ class NboardImeService : InputMethodService() {
         aiSummarizeButton = root.findViewById(R.id.aiSummarizeButton)
         aiFixGrammarButton = root.findViewById(R.id.aiFixGrammarButton)
         aiExpandButton = root.findViewById(R.id.aiExpandButton)
+        aiToneButton = root.findViewById(R.id.aiToneButton)
         aiPromptRow = root.findViewById(R.id.aiPromptRow)
         aiPromptToggleButton = root.findViewById(R.id.aiPromptToggleButton)
         aiPromptInput = root.findViewById(R.id.aiPromptInput)
@@ -1099,6 +1101,22 @@ class NboardImeService : InputMethodService() {
                 return@bindPressAction
             }
             runQuickAiAction(QuickAiAction.FIX_GRAMMAR)
+        }
+
+        aiToneButton.background = uiDrawable(R.drawable.bg_ai_quick_action)
+        aiToneButton.setTextColor(uiColor(R.color.ai_text))
+        applyInterTypeface(aiToneButton)
+        flattenView(aiToneButton)
+        bindPressAction(aiToneButton) {
+            if (!isAiAllowedInCurrentContext()) return@bindPressAction
+            android.widget.PopupMenu(keyboardUiContext, aiToneButton).apply {
+                TonePreset.entries.forEachIndexed { index, preset -> menu.add(0, index, index, preset.label) }
+                setOnMenuItemClickListener { item ->
+                    runQuickAiAction(QuickAiAction.TONE, TonePreset.entries[item.itemId].instruction)
+                    true
+                }
+                show()
+            }
         }
 
         bindPressAction(aiExpandButton) {

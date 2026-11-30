@@ -383,6 +383,7 @@ internal fun NboardImeService.setGenerating(generating: Boolean) {
     aiSummarizeButton.isEnabled = aiAllowed && !generating
     aiFixGrammarButton.isEnabled = aiAllowed && !generating
     aiExpandButton.isEnabled = aiAllowed && !generating
+    aiToneButton.isEnabled = aiAllowed && !generating
     emojiSearchInput.isEnabled = !generating
     emojiSearchIconButton.isEnabled = !generating
     recentClipboardChip.isEnabled = !generating

@@ -94,12 +94,27 @@
             android:id="@+id/aiExpandButton"
             android:layout_width="0dp"
             android:layout_height="36dp"
+            android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:background="@drawable/bg_ai_quick_action"
             android:fontFamily="@font/geist_variable"
             android:gravity="center"
             android:padding="0dp"
             android:text="Expand"
+            android:textAllCaps="false"
+            android:textColor="@color/ai_text"
+            android:textSize="@dimen/design_system_type_action" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/aiToneButton"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_ai_quick_action"
+            android:fontFamily="@font/geist_variable"
+            android:gravity="center"
+            android:padding="0dp"
+            android:text="Tone"
             android:textAllCaps="false"
             android:textColor="@color/ai_text"
             android:textSize="@dimen/design_system_type_action" />
