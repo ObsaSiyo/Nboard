@@ -287,7 +287,6 @@ internal fun NboardImeService.restartVoiceListening() {
 
 internal fun NboardImeService.destroyVoiceRecognizer() {
         cancelVoiceStopJobs()
-        voskEngine.release()
         activeVoiceRecognizer?.let { recognizer ->
             runCatching { recognizer.destroy() }
         }

@@ -126,6 +126,12 @@ internal fun NboardImeService.stopVoskInput(forceCancel: Boolean): Boolean {
     return true
 }
 
+/** Frees the native model off the main thread: release waits for any model load still in progress. */
+internal fun NboardImeService.releaseVoskModelAsync() {
+    val engine = voskEngine
+    Thread({ engine.release() }, "nboard-vosk-release").start()
+}
+
 internal fun NboardImeService.requestVoskModelFromSettings() {
     toast("Open Typing settings > Offline speech model to download the free model")
     startActivity(Intent(this, TypingPreferencesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

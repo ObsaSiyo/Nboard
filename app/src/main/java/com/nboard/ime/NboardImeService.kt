@@ -342,6 +342,7 @@ class NboardImeService : InputMethodService() {
         savePredictionLearning(force = false)
         predictionRenderCache = null
         autoCorrectEngine.trimMemory()
+        if (!voskActive) releaseVoskModelAsync()
     }
 
     override fun onDestroy() {
@@ -352,6 +353,7 @@ class NboardImeService : InputMethodService() {
         stopAiProcessingAnimations()
         stopVoiceInput(forceCancel = true)
         destroyVoiceRecognizer()
+        releaseVoskModelAsync()
         if (unlockedStateInitialized) {
             reloadTypingFeatureSettings()
             savePredictionLearning(force = true)
@@ -619,7 +621,8 @@ class NboardImeService : InputMethodService() {
         reloadTypingFeatureSettings()
         audioManager = getSystemService(AudioManager::class.java)
         appThemeMode = KeyboardModeSettings.loadThemeMode(this)
-        activeLayoutPack = LayoutPackManager.resolveActive(this)
+        // Imported packs are re-parsed into fresh objects; keep the old instance so renderKeyRows' identity check can skip a rebuild.
+        LayoutPackManager.resolveActive(this).let { if (it != activeLayoutPack) activeLayoutPack = it }
         keyboardLanguageMode = KeyboardModeSettings.loadLanguageMode(this)
         if (::autoCorrectEngine.isInitialized) {
             autoCorrectEngine.setModeFromKeyboardMode(keyboardLanguageMode)

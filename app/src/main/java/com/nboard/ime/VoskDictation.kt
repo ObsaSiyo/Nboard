@@ -165,6 +165,7 @@ internal class VoskDictationEngine {
     }
 
     /** Must be called on the main thread; results arrive on the main thread through [listener]. */
+    @Synchronized
     fun start(listener: RecognitionListener) {
         val loaded = checkNotNull(model) { "Model not loaded" }
         stopService(cancel = true)
