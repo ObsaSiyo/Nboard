@@ -37,7 +37,6 @@ class BigramPredictor(
     )
 
     private data class LanguageModel(
-        val unigrams: Map<String, Long>,
         val topUnigrams: List<FrequencyEntry>,
         val topUnigramsByFirst: Map<Char, List<FrequencyEntry>>,
         val bigramsByPrevious: Map<String, List<FrequencyEntry>>,
@@ -115,7 +114,6 @@ class BigramPredictor(
 
         companion object {
             fun empty() = LanguageModel(
-                unigrams = emptyMap(),
                 topUnigrams = emptyList(),
                 topUnigramsByFirst = emptyMap(),
                 bigramsByPrevious = emptyMap()
@@ -319,7 +317,7 @@ class BigramPredictor(
         prefix: String,
         previousWord: String
     ): List<String> {
-        if (model.unigrams.isEmpty()) {
+        if (model.topUnigrams.isEmpty()) {
             return emptyList()
         }
 
@@ -468,9 +466,8 @@ class BigramPredictor(
         }
 
         return LanguageModel(
-            unigrams = unigramFrequencies,
             topUnigrams = topUnigrams,
-            topUnigramsByFirst = byFirst.mapValues { it.value.toList() },
+            topUnigramsByFirst = byFirst,
             bigramsByPrevious = sortedBigrams,
             mappedBigrams = mappedBigrams
         )

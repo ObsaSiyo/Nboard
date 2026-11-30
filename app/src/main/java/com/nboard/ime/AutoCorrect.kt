@@ -26,16 +26,17 @@ class AutoCorrect(
         BILINGUAL
     }
 
-    private class FrequencyDictionary(val frequencies: Map<String, Int>) {
-        fun frequency(word: String): Int = frequencies[word] ?: 0
+    private class FrequencyDictionary(source: Map<String, Int>) {
+        private val frequencies = CompactFrequencyMap(source)
+        fun frequency(word: String): Int = frequencies[word]
         fun contains(word: String): Boolean = frequencies.containsKey(word)
 
         /** Most frequent accented/apostrophed spelling for each plain key, e.g. "tres" -> "très". */
         private val restorations: Map<String, String> by lazy {
             val best = HashMap<String, String>()
-            frequencies.forEach { (word, frequency) ->
+            frequencies.forEachEntry { word, frequency ->
                 val key = plainKey(word)
-                if (key == word) return@forEach
+                if (key == word) return@forEachEntry
                 val current = best[key]
                 if (current == null || frequency > frequency(current)) best[key] = word
             }
