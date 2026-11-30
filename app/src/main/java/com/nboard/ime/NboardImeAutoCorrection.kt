@@ -390,10 +390,6 @@ internal fun NboardImeService.findBestDictionaryCorrection(
             val bucket = lexicon.byFirst[foldedVariant.first()] ?: return@forEach
             val editLimit = computeVariantDistanceLimit(variant.word.length, variant.penalty)
             bucket.forEach { candidateWord ->
-                if (isCorrectionSuppressed(normalizedSource, candidateWord)) {
-                    return@forEach
-                }
-
                 val lengthGap = kotlin.math.abs(candidateWord.length - variant.word.length)
                 if (lengthGap > editLimit + 1) {
                     return@forEach
@@ -414,6 +410,11 @@ internal fun NboardImeService.findBestDictionaryCorrection(
                     editLimit
                 )
                 if (variantDistance == Int.MAX_VALUE) {
+                    return@forEach
+                }
+
+                // Last, because it builds strings; nearly every candidate is rejected by the cheap tests above.
+                if (isCorrectionSuppressed(normalizedSource, candidateWord)) {
                     return@forEach
                 }
 

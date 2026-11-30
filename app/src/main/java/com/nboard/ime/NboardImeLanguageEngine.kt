@@ -100,6 +100,7 @@ internal fun NboardImeService.correctionPairKey(source: String, corrected: Strin
 }
 
 internal fun NboardImeService.isCorrectionSuppressed(source: String, corrected: String): Boolean {
+    if (rejectedCorrections.isEmpty()) return false
     val key = correctionPairKey(normalizeWord(source), normalizeWord(corrected))
     val count = rejectedCorrections[key] ?: 0
     return count >= AUTOCORRECT_REVERT_DISABLE_THRESHOLD
