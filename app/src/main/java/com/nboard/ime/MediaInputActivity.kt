@@ -9,12 +9,10 @@ import android.text.TextWatcher
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -40,7 +38,6 @@ class MediaInputActivity : AppCompatActivity() {
     private var captureFile: File? = null
     private lateinit var status: TextView
     private lateinit var preview: EditText
-    private lateinit var selector: Spinner
     private lateinit var useButton: Button
     private lateinit var retryButton: Button
     private lateinit var stickerButton: Button
@@ -53,7 +50,7 @@ class MediaInputActivity : AppCompatActivity() {
         if (uri == null) controller.selectionCancelled()
         else {
             imageUri = uri
-            controller.selectImage(uri, if (mode == "scan") selector.selectedItemPosition else 0)
+            controller.selectImage(uri)
         }
     }
     private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
@@ -61,7 +58,7 @@ class MediaInputActivity : AppCompatActivity() {
         if (success && file != null && file.isFile && file.length() > 0L) {
             val uri = FileProvider.getUriForFile(this, "$packageName.media", file)
             imageUri = uri
-            controller.selectImage(uri, if (mode == "scan") selector.selectedItemPosition else 0)
+            controller.selectImage(uri)
         } else {
             file?.delete()
             captureFile = null
@@ -106,13 +103,8 @@ class MediaInputActivity : AppCompatActivity() {
         photoButton = NboardUi.action(this, "Take photo") { capture() }
         content.addView(photoButton)
         if (mode == "scan") {
-            content.addView(NboardUi.label(this, "Text script"))
-            selector = Spinner(this)
-            selector.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Latin", "Chinese", "Japanese", "Korean", "Devanagari"))
-            content.addView(selector)
             retryButton = NboardUi.action(this, "Recognize again") {
-                controller.recognizeAgain(selector.selectedItemPosition)
+                controller.recognizeAgain()
             }
             content.addView(retryButton)
             preview = EditText(this).apply {
@@ -148,11 +140,8 @@ class MediaInputActivity : AppCompatActivity() {
         render(controller.state)
         if (savedInstanceState != null && imageUri != null) {
             val uri = requireNotNull(imageUri)
-            if (mode == "scan") {
-                selector.setSelection(savedInstanceState.getInt("script", 0))
-                if (savedInstanceState.getBoolean("edited", false)) {
-                    controller.restoreReview(uri, savedInstanceState.getString("text", ""))
-                } else controller.selectImage(uri, selector.selectedItemPosition)
+            if (mode == "scan" && savedInstanceState.getBoolean("edited", false)) {
+                controller.restoreReview(uri, savedInstanceState.getString("text", ""))
             } else controller.selectImage(uri)
         }
     }
@@ -161,7 +150,6 @@ class MediaInputActivity : AppCompatActivity() {
         imageUri?.let { outState.putString(STATE_IMAGE, it.toString()) }
         captureFile?.let { outState.putString(STATE_CAPTURE, it.path) }
         if (mode == "scan" && ::controller.isInitialized) {
-            outState.putInt("script", selector.selectedItemPosition)
             outState.putBoolean("edited", controller.state.editable && !controller.state.busy)
             if (controller.state.editable && !controller.state.busy) {
                 outState.putString("text", controller.state.text)
@@ -193,7 +181,7 @@ class MediaInputActivity : AppCompatActivity() {
             MediaInputStatus.CAMERA_UNAVAILABLE -> "Camera is unavailable"
             MediaInputStatus.RECOGNIZING -> "Recognizing text on this device…"
             MediaInputStatus.READ_ERROR -> "Cannot read this image. Choose another image or try again."
-            MediaInputStatus.RECOGNITION_FAILED -> "Text recognition failed. Try another image or script."
+            MediaInputStatus.RECOGNITION_FAILED -> "Text recognition failed. Try another image."
             MediaInputStatus.RECOGNITION_UNAVAILABLE -> "Text recognition is unavailable"
             MediaInputStatus.REVIEW_TEXT -> "Review or edit the text, then tap Use text"
             MediaInputStatus.NO_TEXT -> "No text found. Try another image or edit the text yourself."

@@ -102,8 +102,7 @@ internal object KeyboardFeatureComposition {
         }
         private val controller = KeyboardToolsController(AndroidToolHost(service)) {
             panelUsesTypingKeys = when (it.panel) {
-                ToolPanel.TRANSLATION, ToolPanel.GIFS, ToolPanel.CREATION, ToolPanel.LANGUAGE,
-                ToolPanel.SYNC, ToolPanel.CODES, ToolPanel.GEOMETRY -> true
+                ToolPanel.TRANSLATION, ToolPanel.LANGUAGE, ToolPanel.SYNC, ToolPanel.GEOMETRY -> true
                 else -> false
             }
             view?.render(it)
@@ -117,12 +116,6 @@ internal object KeyboardFeatureComposition {
         private var geometryBinding: KeyboardGeometryBinding? = null
         private var geometryContent: KeyboardPanelContent? = null
         private val geometryPorts = KeyboardGeometryPorts { saveKeyboardGeometry(service, it) }
-        private val sticker = mutableStateOf(initialStickerCreationState())
-        private val gifHttp by lazy { gifHttpClient() }
-        private val imageHttp by lazy {
-            okhttp3.OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
-                .callTimeout(120, java.util.concurrent.TimeUnit.SECONDS).build()
-        }
         private val languageScope = CoroutineScope(service.serviceScope.coroutineContext +
             SupervisorJob(service.serviceScope.coroutineContext[Job]))
         private val language = mutableStateOf(run {
@@ -319,7 +312,6 @@ internal object KeyboardFeatureComposition {
                 SupervisorJob(service.serviceScope.coroutineContext[Job]))
             val imageChoice = mutableStateOf<ImportedImageChoice?>(null)
             val editor = featureEditorPorts(service) { chooseImportedImage(service, imageChoice) }
-            var closing: (() -> Unit)? = null
             val screen: @Composable () -> Unit = when (kind) {
                 ToolPanel.TOOLS -> ({ ToolMenuScreen(controller::tool, close) })
                 ToolPanel.LAYOUT -> ({
@@ -328,12 +320,6 @@ internal object KeyboardFeatureComposition {
                 })
                 ToolPanel.LANGUAGE -> ({ LanguageScreen(language.value, ::dispatchLanguage, close) })
                 ToolPanel.GEOMETRY -> ({ KeyboardGeometryScreen(geometry.value, ::dispatchGeometry, close) })
-                ToolPanel.CODES -> {
-                    val runtime = featureRuntime(VerificationCodeState(editor.capture()), scope, ::reduceVerificationCode) {
-                        runVerificationCodeEffect(it, editor)
-                    }
-                    ({ VerificationCodeScreen(runtime.state.value, runtime.dispatch, close) })
-                }
                 ToolPanel.TRANSLATION -> {
                     lateinit var runtime: FeatureRuntime<TranslationState, TranslationAction>
                     val ports = TranslationPorts(
@@ -345,63 +331,6 @@ internal object KeyboardFeatureComposition {
                         scope, ::reduceTranslation) { runTranslationEffect(it, ports) }
                     runtime.dispatch(TranslationAction.RefreshModels)
                     val render: @Composable () -> Unit = { TranslationScreen(runtime.state.value, runtime.dispatch, close) }
-                    render
-                }
-                ToolPanel.GIFS -> {
-                    val ports = GifPorts(
-                        readKey = { readFeatureSecret(service, GIF_SECRET_KEY) },
-                        saveKey = { writeFeatureSecret(service, GIF_SECRET_KEY, it) },
-                        fetch = { key, query, offset -> fetchGiphyPage(key, query, offset, gifHttp) },
-                        capture = editor.capture,
-                        insert = { snapshot, item ->
-                            editor.capture() == snapshot && service.commitRecentClipboardImage(
-                                gifContentUri(service.packageName, item), "image/gif")
-                        }
-                    )
-                    val runtime = featureRuntime(GifState(), scope, ::reduceGif) { runGifEffect(it, ports) }
-                    runtime.dispatch(GifAction.Open)
-                    val render: @Composable () -> Unit = { GifScreen(runtime.state.value, runtime.dispatch, close) }
-                    render
-                }
-                ToolPanel.CREATION -> {
-                    val ports = StickerCreationPorts(
-                        editor = editor,
-                        isCurrent = { sticker.value.requestId == it },
-                        loadSettings = {
-                            StickerProviderSettings(readFeatureSecret(service, STICKER_ENDPOINT_SECRET),
-                                readFeatureSecret(service, STICKER_MODEL_SECRET), readFeatureSecret(service, STICKER_KEY_SECRET))
-                        },
-                        saveSettings = {
-                            writeFeatureSecret(service, STICKER_ENDPOINT_SECRET, it.endpoint)
-                            writeFeatureSecret(service, STICKER_MODEL_SECRET, it.model)
-                            writeFeatureSecret(service, STICKER_KEY_SECRET, it.key)
-                        },
-                        isModelInstalled = { isStickerSubjectModelInstalled(service) },
-                        installModel = { installStickerSubjectModel(service) },
-                        renderSubject = { renderStickerSubjectFromLibrary(service, it) },
-                        renderAvatar = { renderStickerAvatar(service, it) },
-                        renderEmoji = { first, second -> renderStickerEmoji(service, first, second) },
-                        generate = { endpoint, model, prompt, key ->
-                            generateStickerFromProvider(service, imageHttp, endpoint, model, prompt, key)
-                        },
-                        saveLibrary = { preview, emoji ->
-                            saveStickerToLibrary(service, preview).also { StickerTags.tag(service, it, emoji) }
-                        },
-                        deleteTemporary = { withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { deleteStickerTemporary(service, it) } }
-                    )
-                    lateinit var dispatch: (StickerCreationAction) -> Unit
-                    dispatch = { action ->
-                        val transition = reduceStickerCreation(sticker.value, action)
-                        sticker.value = transition.state
-                        transition.effects.forEach { effect ->
-                            languageScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                dispatch(runStickerCreationEffect(effect, ports))
-                            }
-                        }
-                    }
-                    closing = { dispatch(StickerCreationAction.Dismiss) }
-                    dispatch(StickerCreationAction.Open)
-                    val render: @Composable () -> Unit = { StickerCreationScreen(sticker.value, dispatch, close) }
                     render
                 }
                 ToolPanel.SYNC -> {
@@ -446,7 +375,6 @@ internal object KeyboardFeatureComposition {
                 if (choice == null) screen() else ImportedImageScreen(choice.images, choice.choose)
             }
             return KeyboardPanelContent(content.view) {
-                closing?.invoke()
                 scope.cancel()
                 content.close()
             }

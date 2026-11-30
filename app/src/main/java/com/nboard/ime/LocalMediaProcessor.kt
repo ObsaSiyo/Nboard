@@ -8,10 +8,6 @@ import android.media.ExifInterface
 import android.net.Uri
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
-import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
-import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
-import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -25,7 +21,6 @@ internal class LocalMediaProcessor(private val context: Context) : MediaProcesso
         private const val MAX_SCAN_SIDE = 16_384
         private const val MAX_SCAN_PIXELS = 64_000_000L
         private const val DECODE_SIDE = 2_048
-        const val SCRIPT_COUNT = 5
     }
 
     override fun decodeScan(uri: Uri): Bitmap {
@@ -71,17 +66,10 @@ internal class LocalMediaProcessor(private val context: Context) : MediaProcesso
     }
 
     /** Completes on the main thread. The recognizer and bitmap remain alive until ML Kit finishes. */
-    override fun recognize(bitmap: Bitmap, script: Int, complete: (Result<String>) -> Unit) {
+    override fun recognize(bitmap: Bitmap, complete: (Result<String>) -> Unit) {
         var client: com.google.mlkit.vision.text.TextRecognizer? = null
         try {
-            require(script in 0 until SCRIPT_COUNT)
-            client = when (script) {
-                1 -> TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
-                2 -> TextRecognition.getClient(JapaneseTextRecognizerOptions.Builder().build())
-                3 -> TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())
-                4 -> TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
-                else -> TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-            }
+            client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
             val recognizer = client
             recognizer.process(InputImage.fromBitmap(bitmap, 0)).addOnCompleteListener { task ->
                 recognizer.close()

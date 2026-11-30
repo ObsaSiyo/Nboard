@@ -38,13 +38,13 @@ internal class MediaInputController(
     override fun captureCancelled() = publish(state.copy(status = MediaInputStatus.CAPTURE_CANCELLED))
     override fun cameraUnavailable() = publish(state.copy(status = MediaInputStatus.CAMERA_UNAVAILABLE))
 
-    override fun selectImage(uri: Uri, script: Int) {
+    override fun selectImage(uri: Uri) {
         image = uri
-        begin(uri, script)
+        begin(uri)
     }
 
-    override fun recognizeAgain(script: Int) {
-        if (mode == MediaInputMode.SCAN) image?.let { begin(it, script) }
+    override fun recognizeAgain() {
+        if (mode == MediaInputMode.SCAN) image?.let { begin(it) }
     }
 
     override fun restoreReview(uri: Uri, text: String) {
@@ -75,7 +75,7 @@ internal class MediaInputController(
         }
     }
 
-    private fun begin(uri: Uri, script: Int) {
+    private fun begin(uri: Uri) {
         if (closed) return
         val token = ++generation
         work?.cancel()
@@ -90,7 +90,7 @@ internal class MediaInputController(
                         if (!closed && token == generation) {
                             val ready = requireNotNull(bitmap)
                             bitmap = null
-                            processor.recognize(ready, script) { result ->
+                            processor.recognize(ready) { result ->
                                 if (closed || token != generation) return@recognize
                                 result.fold(
                                     onSuccess = { text -> publish(MediaInputState(

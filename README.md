@@ -9,7 +9,7 @@ Install the APK, enable Nboard in Android keyboard settings, and select it. The 
 ## Features
 
 - French/English AZERTY and QWERTY; local correction, prediction, swipe typing, handwriting, dictation, and translation.
-- Android password-manager inline autofill, clipboard, emoji, GIFs, stickers, and optional AI providers.
+- Android password-manager inline autofill, clipboard, emoji, stickers, and optional AI providers.
 - [OpenPencil design system](design-system/README.md): editable components, tokens, and keyboard variants. [Preview](design-system/patterns.png).
 
 Some tools need downloaded models, provider keys, or a compatible editor. Swipe typing and dictation are experimental. AI sends prompts to the selected provider; ML Kit collects [diagnostic metadata](https://developers.google.com/ml-kit/android-data-disclosure).

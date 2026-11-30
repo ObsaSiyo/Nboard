@@ -33,8 +33,8 @@ internal interface MediaInputActions {
     fun selectionCancelled()
     fun captureCancelled()
     fun cameraUnavailable()
-    fun selectImage(uri: Uri, script: Int = 0)
-    fun recognizeAgain(script: Int)
+    fun selectImage(uri: Uri)
+    fun recognizeAgain()
     fun restoreReview(uri: Uri, text: String)
     fun editText(text: String)
     fun confirm(): MediaConfirmation?
@@ -44,7 +44,7 @@ internal interface MediaInputActions {
 /** Bitmap ownership passes to [recognize]; it recycles the bitmap on completion. */
 internal interface MediaProcessor {
     fun decodeScan(uri: Uri): Bitmap
-    fun recognize(bitmap: Bitmap, script: Int, complete: (Result<String>) -> Unit)
+    fun recognize(bitmap: Bitmap, complete: (Result<String>) -> Unit)
     fun importSticker(uri: Uri): File
     fun stickerUri(file: File): Uri
     fun discardSticker(file: File)

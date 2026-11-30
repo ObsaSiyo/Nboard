@@ -244,10 +244,6 @@ class MainActivity : AppCompatActivity() {
             showFontDialog()
         }
 
-        findViewById<View>(R.id.koFiButton).setOnClickListener {
-            openLink("https://ko-fi.com/dotslimy")
-        }
-
         findViewById<View>(R.id.librariesRow).setOnClickListener {
             showLibrariesDialog()
         }

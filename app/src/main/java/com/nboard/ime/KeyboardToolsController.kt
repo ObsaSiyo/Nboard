@@ -54,12 +54,9 @@ internal class KeyboardToolsController(
             KeyboardTool.HANDWRITE -> openPanel(ToolPanel.HANDWRITING)
             KeyboardTool.STICKERS -> openPanel(ToolPanel.STICKERS)
             KeyboardTool.TRANSLATE -> openPanel(ToolPanel.TRANSLATION)
-            KeyboardTool.GIFS -> openPanel(ToolPanel.GIFS)
-            KeyboardTool.CREATE_STICKER -> openPanel(ToolPanel.CREATION)
             KeyboardTool.LANGUAGE -> openPanel(ToolPanel.LANGUAGE)
             KeyboardTool.GEOMETRY -> openPanel(ToolPanel.GEOMETRY)
             KeyboardTool.SYNC -> openPanel(ToolPanel.SYNC)
-            KeyboardTool.CODES -> openPanel(ToolPanel.CODES)
             KeyboardTool.SCAN -> launchMedia(sticker = false)
             KeyboardTool.IMPORT_STICKER -> launchMedia(sticker = true)
             KeyboardTool.DICTATE -> { closePanel(); host.toggleDictation() }
