@@ -96,7 +96,7 @@ object LayoutPackManager {
         )
     )
 
-    fun defaultPack(): LayoutPack = builtinPacks.first { it.id == BUILTIN_AZERTY_CLASSIC_ID }
+    fun defaultPack(): LayoutPack = builtinPacks.first { it.id == BUILTIN_QWERTY_CLASSIC_ID }
 
     fun defaultPackIdForLegacyMode(mode: KeyboardLayoutMode): String {
         return when (mode) {
@@ -211,7 +211,7 @@ object LayoutPackManager {
             val installed = listInstalled(context)
             val target = installed.firstOrNull { it.id == fallback }?.id
                 ?: installed.firstOrNull()?.id
-                ?: BUILTIN_AZERTY_CLASSIC_ID
+                ?: BUILTIN_QWERTY_CLASSIC_ID
             KeyboardModeSettings.saveActiveLayoutPackId(context, target)
         }
 

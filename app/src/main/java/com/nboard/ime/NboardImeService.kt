@@ -207,7 +207,7 @@ class NboardImeService : InputMethodService() {
     internal var leftBottomModeOptions = listOf(BottomKeyMode.AI, BottomKeyMode.EMOJI)
     internal var rightBottomModeOptions = listOf(BottomKeyMode.CLIPBOARD, BottomKeyMode.EMOJI)
     internal var activeLayoutPack = LayoutPackManager.defaultPack()
-    internal var keyboardLanguageMode = KeyboardLanguageMode.FRENCH
+    internal var keyboardLanguageMode = KeyboardLanguageMode.ENGLISH
     private var appThemeMode = AppThemeMode.SYSTEM
     internal var wordPredictionEnabled = true
     internal var swipeTypingEnabled = true

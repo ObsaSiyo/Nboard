@@ -284,7 +284,7 @@ object KeyboardModeSettings {
             } ?: OneHandMode.CENTER,
             phraseSuggestions = prefs.getBoolean(KEY_PHRASE_SUGGESTIONS, true),
             dictationLanguageTag = prefs.getString(KEY_DICTATION_LANGUAGE, null)
-                ?.takeIf { it.isNotBlank() } ?: Locale.getDefault().toLanguageTag()
+                ?.takeIf { it.isNotBlank() } ?: DEFAULT_DICTATION_LANGUAGE
         )
     }
 
@@ -436,12 +436,12 @@ object KeyboardModeSettings {
 
     fun loadLayoutMode(context: Context): KeyboardLayoutMode {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_LAYOUT_MODE, KeyboardLayoutMode.AZERTY.value)
+            .getString(KEY_LAYOUT_MODE, KeyboardLayoutMode.QWERTY.value)
         return when (raw) {
-            KeyboardLayoutMode.QWERTY.value -> KeyboardLayoutMode.QWERTY
+            KeyboardLayoutMode.AZERTY.value -> KeyboardLayoutMode.AZERTY
             KeyboardLayoutMode.GBOARD_AZERTY.value -> KeyboardLayoutMode.GBOARD_AZERTY
             KeyboardLayoutMode.GBOARD_QWERTY.value -> KeyboardLayoutMode.GBOARD_QWERTY
-            else -> KeyboardLayoutMode.AZERTY
+            else -> KeyboardLayoutMode.QWERTY
         }
     }
 
@@ -485,12 +485,12 @@ object KeyboardModeSettings {
 
     fun loadLanguageMode(context: Context): KeyboardLanguageMode {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_LANGUAGE_MODE, KeyboardLanguageMode.FRENCH.value)
+            .getString(KEY_LANGUAGE_MODE, KeyboardLanguageMode.ENGLISH.value)
         return when (raw) {
-            KeyboardLanguageMode.ENGLISH.value -> KeyboardLanguageMode.ENGLISH
+            KeyboardLanguageMode.FRENCH.value -> KeyboardLanguageMode.FRENCH
             KeyboardLanguageMode.BOTH.value -> KeyboardLanguageMode.BOTH
             KeyboardLanguageMode.DISABLED.value -> KeyboardLanguageMode.DISABLED
-            else -> KeyboardLanguageMode.FRENCH
+            else -> KeyboardLanguageMode.ENGLISH
         }
     }
 
@@ -788,7 +788,7 @@ object KeyboardModeSettings {
         prefs: android.content.SharedPreferences,
         slot: LanguageProfileSlot
     ): LanguageProfile {
-        val qwertyLike = prefs.getBoolean(profileQwertyKey(slot), slot == LanguageProfileSlot.B)
+        val qwertyLike = prefs.getBoolean(profileQwertyKey(slot), slot == LanguageProfileSlot.A)
         val storedId = prefs.getString(profileLayoutKey(slot), "").orEmpty()
         val installed = LayoutPackManager.listInstalled(context)
         val resolvedPack = installed.firstOrNull { it.id == storedId }

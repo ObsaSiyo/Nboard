@@ -294,7 +294,7 @@ internal fun NboardImeService.destroyVoiceRecognizer() {
     }
 
 internal fun NboardImeService.buildVoiceRecognizerIntent(): Intent {
-        val languageTag = typingFeatures.dictationLanguageTag.ifBlank { Locale.getDefault().toLanguageTag() }
+        val languageTag = typingFeatures.dictationLanguageTag.ifBlank { DEFAULT_DICTATION_LANGUAGE }
         return Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)

@@ -11,8 +11,11 @@ data class TypingFeatures(
     val keyboardSounds: Boolean = false,
     val oneHandMode: OneHandMode = OneHandMode.CENTER,
     val phraseSuggestions: Boolean = true,
-    val dictationLanguageTag: String = Locale.getDefault().toLanguageTag()
+    val dictationLanguageTag: String = DEFAULT_DICTATION_LANGUAGE
 )
+
+/** Dictation, handwriting and the keyboard itself start in English; every one of them can be changed. */
+const val DEFAULT_DICTATION_LANGUAGE = "en-US"
 
 internal data class TextReplacementUndo(
     val original: String,

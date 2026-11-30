@@ -35,9 +35,9 @@ internal class HandwritingEngine(context: Context, private val onStateChanged: (
         val saved = prefs.getString(PREF_MODEL, null)
         val selected = if (identifiers.isEmpty()) -1 else
             identifiers.indexOfFirst { it.languageTag == saved }.takeIf { it >= 0 }
-                ?: identifiers.indexOfFirst { it.languageTag == Locale.getDefault().toLanguageTag() }
+                ?: identifiers.indexOfFirst { it.languageTag == "en-US" }
                     .takeIf { it >= 0 }
-                ?: identifiers.indexOfFirst { it.languageSubtag == Locale.getDefault().language }
+                ?: identifiers.indexOfFirst { it.languageSubtag == "en" }
                     .takeIf { it >= 0 }
                 ?: 0
         state = HandwritingState(
