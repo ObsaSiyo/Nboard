@@ -114,6 +114,13 @@ internal fun rankSwipeGeometryCandidates(
     val traceEnd = preparedTrace.points.last()
 
     return foldedCandidates.mapNotNull { foldedWord ->
+        // Reject on the endpoints before allocating the word's template; same test as below, without the list.
+        val startCenter = keyCenters[foldedWord.firstOrNull() ?: return@mapNotNull null]
+        val endCenter = keyCenters[foldedWord.last()]
+        if (startCenter != null && endCenter != null &&
+            (distance(traceStart, startCenter) / keySize > endpointLimit ||
+                distance(traceEnd, endCenter) / keySize > endpointLimit)
+        ) return@mapNotNull null
         val template = buildSwipeWordTemplate(foldedWord, keyCenters) ?: return@mapNotNull null
         val startDistance = distance(traceStart, template.first()) / keySize
         val endDistance = distance(traceEnd, template.last()) / keySize

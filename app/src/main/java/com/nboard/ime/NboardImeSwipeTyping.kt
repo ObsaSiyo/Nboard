@@ -1,5 +1,7 @@
 package com.nboard.ime
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
@@ -161,6 +163,7 @@ internal fun NboardImeService.updateSwipeTyping(rawX: Float, rawY: Float): Boole
     val distance = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
     if (!session.isSwiping && distance >= dp(SWIPE_TYPING_DEADZONE_DP).toFloat()) {
         session.isSwiping = true
+        warmSwipeCandidates(session.tokens.firstOrNull())
     }
     if (!session.isSwiping) {
         return false
@@ -369,7 +372,7 @@ private fun NboardImeService.resolveSwipeWordByGeometry(
     val (previousWord2, previousWord1) = extractPreviousWordsForPrediction(sentenceContext, "")
     val contextLanguage = detectContextLanguage(beforeCursor)
 
-    val candidateByFoldedWord = LinkedHashMap<String, String>()
+    val learnedByFolded = LinkedHashMap<String, String>()
     learnedWordFrequency.entries
         .asSequence()
         .filter { (word, _) -> foldWord(word).firstOrNull() == pathFirst }
@@ -377,36 +380,20 @@ private fun NboardImeService.resolveSwipeWordByGeometry(
         .take(SWIPE_LEARNED_SCAN_LIMIT)
         .forEach { (word, _) ->
             val normalized = normalizeWord(word)
-            candidateByFoldedWord.putIfAbsent(foldWord(normalized), normalized)
+            learnedByFolded.putIfAbsent(foldWord(normalized), normalized)
         }
-    listOf(
-        KeyboardLanguageMode.FRENCH to frenchLexicon,
-        KeyboardLanguageMode.ENGLISH to englishLexicon
-    ).forEach { (language, lexicon) ->
-        if (!isLanguageEnabled(language)) return@forEach
-        lexicon.byFirst[pathFirst]
-            .orEmpty()
-            .asSequence()
-            .take(SWIPE_LEXICON_SCAN_LIMIT)
-            .forEach { word ->
-                val normalized = normalizeWord(word)
-                candidateByFoldedWord.putIfAbsent(foldWord(normalized), normalized)
-            }
+    // Lexicon and frequency candidates only depend on the first letter and language setup, so they are normalised once.
+    val static = swipeStaticCandidates(pathFirst)
+    val frequencyPrior = static.prior
+    val candidateWords = ArrayList<String>(learnedByFolded.size + static.folded.size).apply {
+        addAll(learnedByFolded.keys)
+        static.folded.keys.forEach { if (it !in learnedByFolded) add(it) }
     }
-    val frequencyPrior = HashMap<String, Float>()
-    bigramPredictor.swipeCandidates(pathFirst, SWIPE_FREQUENT_SCAN_LIMIT) { char ->
-        foldWord(char.toString()).firstOrNull() ?: char
-    }.forEach { (word, prior) ->
-        val normalized = normalizeWord(word)
-        val folded = foldWord(normalized)
-        candidateByFoldedWord.putIfAbsent(folded, normalized)
-        if (prior > (frequencyPrior[folded] ?: 0f)) frequencyPrior[folded] = prior
-    }
-    if (candidateByFoldedWord.isEmpty()) return null
+    if (candidateWords.isEmpty()) return null
 
     val matches = rankSwipeGeometryCandidates(
         trace = session.pathPoints,
-        foldedCandidates = candidateByFoldedWord.keys,
+        foldedCandidates = candidateWords,
         keyCenters = keyboardGeometry.keyCenters,
         keySize = keyboardGeometry.keySize
     )
@@ -414,7 +401,7 @@ private fun NboardImeService.resolveSwipeWordByGeometry(
 
     val scored = matches.asSequence()
         .mapNotNull { match ->
-            val candidate = candidateByFoldedWord[match.word] ?: return@mapNotNull null
+            val candidate = learnedByFolded[match.word] ?: static.folded[match.word] ?: return@mapNotNull null
             var adjustment = -SWIPE_FREQUENCY_PRIOR_WEIGHT * (frequencyPrior[match.word] ?: 0f)
             val unigram = learnedWordFrequency[candidate] ?: 0
             if (unigram > 0) {
@@ -457,6 +444,57 @@ private fun NboardImeService.resolveSwipeWordByGeometry(
             (best.geometryScore <= SWIPE_GEOMETRY_FALLBACK_SCORE &&
                 margin >= SWIPE_GEOMETRY_MIN_MARGIN)
     }
+}
+
+/** Lexicon and frequency swipe candidates for one first letter, valid for the language setup they were built under. */
+internal class SwipeCandidateCache(
+    val first: Char,
+    val french: Boolean,
+    val english: Boolean,
+    val frenchLexicon: Lexicon,
+    val englishLexicon: Lexicon,
+    val folded: Map<String, String>,
+    val prior: Map<String, Float>
+)
+
+private fun NboardImeService.swipeStaticCandidates(first: Char): SwipeCandidateCache {
+    val french = isLanguageEnabled(KeyboardLanguageMode.FRENCH)
+    val english = isLanguageEnabled(KeyboardLanguageMode.ENGLISH)
+    val frLexicon = frenchLexicon
+    val enLexicon = englishLexicon
+    swipeCandidateCache?.let { cache ->
+        if (cache.first == first && cache.french == french && cache.english == english &&
+            cache.frenchLexicon === frLexicon && cache.englishLexicon === enLexicon
+        ) return cache
+    }
+    val folded = LinkedHashMap<String, String>()
+    listOf(french to frLexicon, english to enLexicon).forEach { (enabled, lexicon) ->
+        if (!enabled) return@forEach
+        lexicon.byFirst[first]
+            .orEmpty()
+            .asSequence()
+            .take(SWIPE_LEXICON_SCAN_LIMIT)
+            .forEach { word ->
+                val normalized = normalizeWord(word)
+                folded.putIfAbsent(foldWord(normalized), normalized)
+            }
+    }
+    val prior = HashMap<String, Float>()
+    bigramPredictor.swipeCandidates(first, SWIPE_FREQUENT_SCAN_LIMIT) { char ->
+        foldWord(char.toString()).firstOrNull() ?: char
+    }.forEach { (word, wordPrior) ->
+        val normalized = normalizeWord(word)
+        val key = foldWord(normalized)
+        folded.putIfAbsent(key, normalized)
+        if (wordPrior > (prior[key] ?: 0f)) prior[key] = wordPrior
+    }
+    return SwipeCandidateCache(first, french, english, frLexicon, enLexicon, folded, prior).also { swipeCandidateCache = it }
+}
+
+/** Starts building the candidates off the main thread once a drag is clearly a swipe, so lift-off finds them ready. */
+private fun NboardImeService.warmSwipeCandidates(token: String?) {
+    val first = token?.let { foldWord(normalizeWord(it)).firstOrNull { c -> c.isLetter() } } ?: return
+    serviceScope.launch(Dispatchers.Default) { runCatching { swipeStaticCandidates(first) } }
 }
 
 private fun NboardImeService.currentSwipeKeyboardGeometry(): SwipeKeyboardGeometry? {

@@ -127,6 +127,19 @@ class AutoCorrect(
         synchronized(lock) { correctionCache.clear() }
     }
 
+    /** Frees the word lists; the next [preload] or correction reloads them from assets. No-op without assets to reload from. */
+    fun release() {
+        if (context == null) return
+        synchronized(lock) {
+            frenchDictionary = FrequencyDictionary.EMPTY
+            englishDictionary = FrequencyDictionary.EMPTY
+            misspellings = emptyMap()
+            frenchMisspellings = emptyMap()
+            correctionCache.clear()
+            loaded = false
+        }
+    }
+
     fun close() {
         (vectorCandidates as? VectorWordIndex)?.close()
     }

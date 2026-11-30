@@ -235,6 +235,8 @@ class NboardImeService : InputMethodService() {
     internal var frenchLexicon = Lexicon.empty()
     internal lateinit var autoCorrectEngine: AutoCorrect
     internal lateinit var bigramPredictor: BigramPredictor
+    @Volatile internal var swipeCandidateCache: SwipeCandidateCache? = null
+    private var heavyDataTrimmed = false
 
     internal var activePopupWindow: PopupWindow? = null
     internal var activeVariantSession: VariantSelectionSession? = null
@@ -349,6 +351,15 @@ class NboardImeService : InputMethodService() {
         predictionRenderCache = null
         autoCorrectEngine.trimMemory()
         if (!voskActive) releaseVoskModelAsync()
+        // Only the small built-in lexicon and emoji list stay while the keyboard is hidden; focus restores the rest.
+        autoCorrectEngine.release()
+        bigramPredictor.release()
+        resetLexicons()
+        allEmojiCatalog.clear()
+        allEmojiCatalog.addAll(ALL_EMOJIS)
+        emojiGridLoadedCount = 0
+        swipeCandidateCache = null
+        heavyDataTrimmed = true
     }
 
     override fun onDestroy() {
@@ -445,7 +456,15 @@ class NboardImeService : InputMethodService() {
         if (usingBasicInputView) setInputView(onCreateInputView())
         inlineAutofill?.startInputView()
         scriptComposer?.reset()
-        if (unlockedStateInitialized) serviceScope.launch(Dispatchers.Default) { autoCorrectEngine.preload() }
+        if (unlockedStateInitialized) serviceScope.launch(Dispatchers.Default) {
+            autoCorrectEngine.preload()
+            bigramPredictor.preload()
+        }
+        if (heavyDataTrimmed) {
+            heavyDataTrimmed = false
+            preloadLexiconsFromAssets()
+            preloadExtendedEmojiCatalog()
+        }
         updateSmartTypingBehavior(info)
         // Theme, typeface, icons and settings are rebuilt only when something they depend on changed.
         val highContrast = isHighContrastText(contentResolver)

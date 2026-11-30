@@ -166,6 +166,17 @@ class BigramPredictor(
         ensureLoaded()
     }
 
+    /** Frees both language models; the next [preload] or prediction reloads them from assets. No-op without assets. */
+    fun release() {
+        if (context == null) return
+        synchronized(lock) {
+            frenchModel = LanguageModel.empty()
+            englishModel = LanguageModel.empty()
+            predictionCache.clear()
+            loaded = false
+        }
+    }
+
     fun setContextCorrector(corrector: (String) -> String?) {
         contextCorrector = corrector
         invalidateCachedPredictions()
