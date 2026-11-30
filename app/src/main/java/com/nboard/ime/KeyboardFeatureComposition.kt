@@ -487,6 +487,10 @@ internal object KeyboardFeatureComposition {
                 service.trackpadSelectionEnabled = !service.trackpadSelectionEnabled
                 return true
             }
+            if (action == EditorAction.TRANSLATE_INLINE) {
+                service.translateInline()
+                return true
+            }
             val connection = service.currentInputConnection ?: return false
             val key = when (action) {
                 EditorAction.LEFT -> KeyEvent.KEYCODE_DPAD_LEFT

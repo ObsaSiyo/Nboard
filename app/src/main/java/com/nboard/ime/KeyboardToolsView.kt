@@ -173,6 +173,7 @@ internal class KeyboardToolsView(
             "Line start" to EditorAction.LINE_START, "Line end" to EditorAction.LINE_END).forEach { (label, action) ->
             jumpRow.addView(button(label) { actions.edit(action) })
         }
+        jumpRow.addView(button("Translate EN ⇄ FR") { actions.edit(EditorAction.TRANSLATE_INLINE) })
         panel.addView(HorizontalScrollView(context).apply { addView(jumpRow) })
         panel.addView(NboardUi.label(context,
             "Hold Space to move the cursor. Add a second finger on Space to select text."))
