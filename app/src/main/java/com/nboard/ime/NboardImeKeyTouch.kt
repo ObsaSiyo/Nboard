@@ -285,6 +285,9 @@ internal fun NboardImeService.configureKeyTouch(
         onTap()
     }
 
+    // Switch Access and TalkBack scan only clickable, focusable nodes.
+    view.isClickable = true
+    view.isFocusable = true
     // Screen readers activate keys with accessibility actions instead of raw touches.
     ViewCompat.setAccessibilityDelegate(view, object : androidx.core.view.AccessibilityDelegateCompat() {
         override fun onInitializeAccessibilityNodeInfo(host: View, info: androidx.core.view.accessibility.AccessibilityNodeInfoCompat) {
