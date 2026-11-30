@@ -696,8 +696,8 @@ internal fun NboardImeService.swipeBigramMismatchPenalty(path: String, candidate
 
 internal fun NboardImeService.detectWordLanguage(word: String): KeyboardLanguageMode? {
     val folded = foldWord(word)
-    val inFrench = frenchLexicon.words.contains(word) || frenchLexicon.foldedWords.contains(folded)
-    val inEnglish = englishLexicon.words.contains(word) || englishLexicon.foldedWords.contains(folded)
+    val inFrench = frenchLexicon.foldedToWord.containsKey(folded)
+    val inEnglish = englishLexicon.foldedToWord.containsKey(folded)
     return when {
         inFrench && !inEnglish -> KeyboardLanguageMode.FRENCH
         inEnglish && !inFrench -> KeyboardLanguageMode.ENGLISH

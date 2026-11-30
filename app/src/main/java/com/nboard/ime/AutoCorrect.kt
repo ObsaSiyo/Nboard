@@ -546,7 +546,7 @@ class AutoCorrect(
                         ?.toInt()
                         ?: 1
                     val existing = map[word] ?: 0
-                    map[word] = maxOf(existing, frequency)
+                    map[word.intern()] = maxOf(existing, frequency)
                 }
             }
             FrequencyDictionary(map)

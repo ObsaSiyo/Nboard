@@ -77,7 +77,12 @@ internal fun NboardImeService.isVowel(char: Char): Boolean {
     return base.firstOrNull() in VOWELS_FOR_REPEAT
 }
 
-internal fun NboardImeService.foldWord(word: String): String {
+/**
+ * Plain lowercase ASCII (the overwhelmingly common case) is already folded: return it as-is, no allocation.
+ * Everything else goes through Unicode decomposition.
+ */
+internal fun foldWord(word: String): String {
+    if (word.all { it.code < 128 && it !in 'A'..'Z' && it != '`' }) return word
     val normalized = Normalizer.normalize(word, Normalizer.Form.NFD)
     return DIACRITIC_REGEX.replace(normalized, "")
         .replace('’', '\'')

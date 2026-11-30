@@ -33,17 +33,14 @@ internal enum class TonePreset(val label: String, val instruction: String) {
 
 internal data class ModeOption(val mode: BottomKeyMode, val iconRes: Int)
 
+/** [foldedToWord] doubles as the folded-word set: a folded spelling is known exactly when it has an entry. */
 internal data class Lexicon(
-    val words: Set<String>,
-    val foldedWords: Set<String>,
     val byFirst: Map<Char, List<String>>,
     val byPrefix2: Map<String, List<String>>,
     val foldedToWord: Map<String, String>
 ) {
     companion object {
         fun empty() = Lexicon(
-            words = emptySet(),
-            foldedWords = emptySet(),
             byFirst = emptyMap(),
             byPrefix2 = emptyMap(),
             foldedToWord = emptyMap()

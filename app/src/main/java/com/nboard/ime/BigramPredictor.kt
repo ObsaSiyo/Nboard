@@ -496,7 +496,7 @@ class BigramPredictor(
                     val word = normalizeToken(parts[0])
                     val frequency = parts[1].toLongOrNull() ?: return@forEach
                     if (word.length in 1..MAX_WORD_LENGTH && frequency > 0L) {
-                        frequencies[word] = maxOf(frequencies[word] ?: 0L, frequency)
+                        frequencies[word.intern()] = maxOf(frequencies[word] ?: 0L, frequency)
                     }
                 }
                 frequencies

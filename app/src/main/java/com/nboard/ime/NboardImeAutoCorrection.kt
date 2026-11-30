@@ -84,12 +84,12 @@ internal fun NboardImeService.preloadLexiconsFromAssets() {
     serviceScope.launch(Dispatchers.Default) {
         val englishExtra = loadWordsFromAsset("dictionaries/en_words.txt")
         if (englishExtra.isNotEmpty()) {
-            englishLexicon = buildLexicon(englishLexicon.words + englishExtra)
+            englishLexicon = buildLexicon(ENGLISH_WORDS + englishExtra)
         }
 
         val frenchExtra = loadWordsFromAsset("dictionaries/fr_words.txt")
         if (frenchExtra.isNotEmpty()) {
-            frenchLexicon = buildLexicon(frenchLexicon.words + frenchExtra)
+            frenchLexicon = buildLexicon(FRENCH_WORDS + frenchExtra)
         }
     }
 }
@@ -101,6 +101,7 @@ internal fun NboardImeService.loadWordsFromAsset(path: String): Set<String> {
                 .map { it.trim().lowercase(Locale.US) }
                 .filter { it.length in 2..24 }
                 .filter { ASSET_WORD_REGEX.matches(it) }
+                .map { it.intern() }
                 .toSet()
         }
     } catch (_: Exception) {
@@ -108,29 +109,25 @@ internal fun NboardImeService.loadWordsFromAsset(path: String): Set<String> {
     }
 }
 
-internal fun NboardImeService.buildLexicon(words: Collection<String>): Lexicon {
+internal fun buildLexicon(words: Collection<String>): Lexicon {
     if (words.isEmpty()) {
         return Lexicon.empty()
     }
 
-    val normalizedWords = LinkedHashSet<String>(words.size)
-    val foldedWords = HashSet<String>(words.size)
     val byFirst = HashMap<Char, MutableList<String>>()
     val byPrefix2 = HashMap<String, MutableList<String>>()
-    val foldedToWord = HashMap<String, String>()
+    val foldedToWord = HashMap<String, String>(words.size * 4 / 3 + 1)
 
     words.forEach { raw ->
         val word = raw.trim().lowercase(Locale.US)
         if (word.length !in 2..24 || !ASSET_WORD_REGEX.matches(word)) {
             return@forEach
         }
-        normalizedWords.add(word)
 
         val folded = foldWord(word)
         if (folded.isBlank()) {
             return@forEach
         }
-        foldedWords.add(folded)
         byFirst.getOrPut(folded.first()) { mutableListOf() }.add(word)
         if (folded.length >= 2) {
             byPrefix2.getOrPut(folded.take(2)) { mutableListOf() }.add(word)
@@ -142,18 +139,14 @@ internal fun NboardImeService.buildLexicon(words: Collection<String>): Lexicon {
         }
     }
 
-    val indexed = byFirst.mapValues { (_, list) ->
-        list.distinct().sortedWith(compareBy<String> { it.length }.thenBy { it })
-    }
-    val indexedByPrefix2 = byPrefix2.mapValues { (_, list) ->
-        list.distinct().sortedWith(compareBy<String> { it.length }.thenBy { it })
-    }
+    // Words are unique already, so each bucket only needs ordering; sorting in place avoids a copy per bucket.
+    val order = compareBy<String> { it.length }.thenBy { it }
+    byFirst.values.forEach { it.sortWith(order) }
+    byPrefix2.values.forEach { it.sortWith(order) }
 
     return Lexicon(
-        words = normalizedWords,
-        foldedWords = foldedWords,
-        byFirst = indexed,
-        byPrefix2 = indexedByPrefix2,
+        byFirst = byFirst,
+        byPrefix2 = byPrefix2,
         foldedToWord = foldedToWord
     )
 }
@@ -693,10 +686,10 @@ internal fun NboardImeService.detectContextLanguage(beforeCursor: String): Keybo
     var frenchScore = 0
     var englishScore = 0
     words.forEach { word ->
-        if (frenchLexicon.words.contains(word) || frenchLexicon.foldedWords.contains(foldWord(word)) || FRENCH_TYPOS.containsKey(word)) {
+        if (frenchLexicon.foldedToWord.containsKey(foldWord(word)) || FRENCH_TYPOS.containsKey(word)) {
             frenchScore++
         }
-        if (englishLexicon.words.contains(word) || englishLexicon.foldedWords.contains(foldWord(word)) || ENGLISH_TYPOS.containsKey(word)) {
+        if (englishLexicon.foldedToWord.containsKey(foldWord(word)) || ENGLISH_TYPOS.containsKey(word)) {
             englishScore++
         }
     }
@@ -733,12 +726,12 @@ internal fun NboardImeService.languageBiasPenalty(
 internal fun NboardImeService.isKnownWord(word: String): Boolean {
     val folded = foldWord(word)
     if (keyboardLanguageMode != KeyboardLanguageMode.ENGLISH) {
-        if (frenchLexicon.words.contains(word) || frenchLexicon.foldedWords.contains(folded)) {
+        if (frenchLexicon.foldedToWord.containsKey(folded)) {
             return true
         }
     }
     if (keyboardLanguageMode != KeyboardLanguageMode.FRENCH) {
-        if (englishLexicon.words.contains(word) || englishLexicon.foldedWords.contains(folded)) {
+        if (englishLexicon.foldedToWord.containsKey(folded)) {
             return true
         }
     }
