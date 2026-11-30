@@ -43,7 +43,10 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("forkRelease")
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // Phones are arm; x86 libraries (ML Kit, Vosk, ink) roughly doubled the APK.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
