@@ -38,17 +38,29 @@ internal fun stickersTaggedWith(tags: Map<String, Set<String>>, emoji: String, l
     return library.filter { file -> tags[file.name]?.any { normalizeEmojiTag(it) == wanted } == true }
 }
 
+
+/** Cheap pre-check so typing never lists the sticker directory unless a tag could match. */
+internal fun hasStickerTagged(tags: Map<String, Set<String>>, emoji: String): Boolean {
+    if (tags.isEmpty()) return false
+    val wanted = normalizeEmojiTag(emoji)
+    return tags.values.any { set -> set.any { normalizeEmojiTag(it) == wanted } }
+}
 internal object StickerTags {
     private const val PREFS = "sticker_tags"
     private const val KEY = "tags"
 
-    fun load(context: Context): Map<String, Set<String>> = runCatching {
-        val json = JSONObject(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: return emptyMap())
-        json.keys().asSequence().associateWith { name ->
-            val array = json.getJSONArray(name)
-            (0 until array.length()).map(array::getString).toSet()
-        }
-    }.getOrDefault(emptyMap())
+    @Volatile private var cached: Map<String, Set<String>>? = null
+
+    /** Parsed once and kept; every writer in this object refreshes it, so typing never re-reads the prefs. */
+    fun load(context: Context): Map<String, Set<String>> = cached ?: synchronized(this) {
+        cached ?: runCatching {
+            val json = JSONObject(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: return@runCatching emptyMap())
+            json.keys().asSequence().associateWith { name ->
+                val array = json.getJSONArray(name)
+                (0 until array.length()).map(array::getString).toSet()
+            }
+        }.getOrDefault(emptyMap()).also { cached = it }
+    }
 
     @Synchronized fun tag(context: Context, sticker: File, emoji: List<String>) {
         val wanted = emoji.map(::normalizeEmojiTag).filter { it.isNotEmpty() }.toSet()
@@ -59,6 +71,7 @@ internal object StickerTags {
     }
 
     @Synchronized fun clear(context: Context) {
+        cached = emptyMap()
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY).apply()
     }
 
@@ -68,6 +81,7 @@ internal object StickerTags {
     }
 
     private fun save(context: Context, tags: Map<String, Set<String>>) {
+        cached = tags
         val json = JSONObject()
         tags.forEach { (name, set) -> json.put(name, JSONArray(set.toList())) }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, json.toString()).apply()

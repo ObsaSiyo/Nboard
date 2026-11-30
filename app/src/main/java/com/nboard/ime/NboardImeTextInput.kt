@@ -105,7 +105,14 @@ internal fun NboardImeService.consumeOneShotShiftIfNeeded(committedText: String)
     return false
 }
 
-internal fun NboardImeService.refreshAutoShiftFromContext() {
+/** Fetches the text before the cursor at most once, and only if some render in the pass actually needs it. */
+internal class EditorContextProbe(private val connection: InputConnection?) {
+    val before: String? by lazy(LazyThreadSafetyMode.NONE) {
+        connection?.getTextBeforeCursor(maxOf(PREDICTION_CONTEXT_WINDOW, AUTO_SHIFT_CONTEXT_WINDOW), 0)?.toString()
+    }
+}
+
+internal fun NboardImeService.refreshAutoShiftFromContext(probe: EditorContextProbe? = null) {
     if (featureTextInput != null || manualShiftMode != ShiftMode.OFF || isNumbersMode || isEmojiMode || isClipboardOpen || isAiMode) {
         isAutoShiftEnabled = false
         return
@@ -115,10 +122,11 @@ internal fun NboardImeService.refreshAutoShiftFromContext() {
         return
     }
 
-    val textBeforeCursor = currentInputConnection
-        ?.getTextBeforeCursor(AUTO_SHIFT_CONTEXT_WINDOW, 0)
-        ?.toString()
-        .orEmpty()
+    val textBeforeCursor = probe?.before?.takeLast(AUTO_SHIFT_CONTEXT_WINDOW)
+        ?: currentInputConnection
+            ?.getTextBeforeCursor(AUTO_SHIFT_CONTEXT_WINDOW, 0)
+            ?.toString()
+            .orEmpty()
 
     val trimmed = textBeforeCursor.trimEnd()
     if (trimmed.isEmpty()) {
@@ -145,14 +153,15 @@ internal fun NboardImeService.refreshAutoShiftFromContext() {
 }
 
 internal fun NboardImeService.refreshAutoShiftFromContextAndRerender(forceRerender: Boolean = false) {
+    val probe = EditorContextProbe(currentInputConnection)
     val previous = isAutoShiftEnabled
-    refreshAutoShiftFromContext()
+    refreshAutoShiftFromContext(probe)
     if ((forceRerender || previous != isAutoShiftEnabled) && !isNumbersMode && !isEmojiMode && !isClipboardOpen) {
         renderKeyRows()
     }
     if (isPredictionRowInitialized()) {
-        renderPredictionRow()
-        renderPhraseSuggestion()
+        renderPredictionRow(probe)
+        renderPhraseSuggestion(probe)
         setVisibleAnimated(predictionRow, shouldShowPredictionRow() && hasPredictionSuggestions)
     }
 }

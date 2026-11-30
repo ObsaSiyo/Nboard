@@ -427,13 +427,20 @@ internal fun NboardImeService.saveEmojiUsage() {
         .apply()
 }
 
-internal fun NboardImeService.renderPhraseSuggestion() {
+/** [probe], when given, lets one fetch of the text before the cursor serve every render in the same pass. */
+internal fun NboardImeService.renderPhraseSuggestion(probe: EditorContextProbe? = null) {
     if (!isVoiceListening && !isVoiceStopping) phraseSuggestionButton?.isVisible = false
     val features = toolsController ?: return
     if (!typingFeatures.phraseSuggestions || !allowsEditorPrediction() ||
         !allowsEditorLearning() || !shouldShowPredictionRow() || featureTextInput != null ||
         isInputToolPanelOpen() || isVoiceListening || isVoiceStopping
     ) {
+        features.offerCompletion(null)
+        return
+    }
+    // A suggestion needs the cursor after whitespace with no selection; reject that cheaply before paying for a 3-call snapshot.
+    val quickBefore = probe?.before ?: currentInputConnection?.getTextBeforeCursor(2, 0)?.toString()
+    if (quickBefore.isNullOrEmpty() || !quickBefore.last().isWhitespace() || editorSelectionStart != editorSelectionEnd) {
         features.offerCompletion(null)
         return
     }
@@ -453,7 +460,7 @@ internal fun NboardImeService.renderPhraseSuggestion() {
     features.offerCompletion(phrase?.let { CompletionOffer(editor, it) })
 }
 
-internal fun NboardImeService.renderPredictionRow() {
+internal fun NboardImeService.renderPredictionRow(probe: EditorContextProbe? = null) {
     if (!isPredictionRowInitialized()) {
         return
     }
@@ -468,13 +475,15 @@ internal fun NboardImeService.renderPredictionRow() {
         setPredictionWords(emptyList())
         return
     }
-    val beforeCursor = inputConnection
+    val beforeCursor = probe?.before ?: inputConnection
         .getTextBeforeCursor(PREDICTION_CONTEXT_WINDOW, 0)
         ?.toString()
         .orEmpty()
-    val sticker = trailingEmoji(beforeCursor)?.let { emoji ->
-        stickersTaggedWith(StickerTags.load(this), emoji, StickerStore.list(this)).firstOrNull()
-    }
+    val emoji = trailingEmoji(beforeCursor)
+    val taggedStickers = if (emoji != null && hasStickerTagged(StickerTags.load(this), emoji)) {
+        stickersTaggedWith(StickerTags.load(this), emoji, StickerStore.list(this))
+    } else emptyList()
+    val sticker = taggedStickers.firstOrNull()
     stickerSuggestion = sticker
     if (sticker != null) {
         setPredictionWords(listOf(STICKER_SUGGESTION_LABEL))

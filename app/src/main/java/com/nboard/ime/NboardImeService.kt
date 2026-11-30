@@ -283,6 +283,10 @@ class NboardImeService : InputMethodService() {
         captureClipboardPrimary()
     }
 
+    private val settingsTracker = SettingsChangeTracker()
+    private var appliedHighContrast: Boolean? = null
+    private var appliedImportStamp = -1L
+
     override fun onCreate() {
         super.onCreate()
         keyboardUiContext = this
@@ -300,6 +304,8 @@ class NboardImeService : InputMethodService() {
         if (unlockedStateInitialized) return true
         clipboardHistoryStore = ClipboardHistoryStore(this)
         reloadTypingSettings()
+        getSharedPreferences(KeyboardModeSettings.PREFS_NAME, Context.MODE_PRIVATE)
+            .registerOnSharedPreferenceChangeListener(settingsTracker.listener)
         autoCorrectEngine = AutoCorrect(this)
         autoCorrectEngine.setModeFromKeyboardMode(keyboardLanguageMode)
         bigramPredictor = BigramPredictor(this)
@@ -360,6 +366,8 @@ class NboardImeService : InputMethodService() {
         }
         recentClipboardExpiryJob?.cancel()
         clipboardManager?.removePrimaryClipChangedListener(clipboardListener)
+        getSharedPreferences(KeyboardModeSettings.PREFS_NAME, Context.MODE_PRIVATE)
+            .unregisterOnSharedPreferenceChangeListener(settingsTracker.listener)
         serviceScope.cancel()
         if (::autoCorrectEngine.isInitialized) autoCorrectEngine.close()
         super.onDestroy()
@@ -439,33 +447,51 @@ class NboardImeService : InputMethodService() {
         scriptComposer?.reset()
         if (unlockedStateInitialized) serviceScope.launch(Dispatchers.Default) { autoCorrectEngine.preload() }
         updateSmartTypingBehavior(info)
-        reloadTypingSettings()
+        // Theme, typeface, icons and settings are rebuilt only when something they depend on changed.
+        val highContrast = isHighContrastText(contentResolver)
+        val importStamp = LayoutPackManager.importStamp(this)
+        val settingsChanged = settingsTracker.consume() || highContrast != appliedHighContrast ||
+            importStamp != appliedImportStamp || appThemeMode == AppThemeMode.WALLPAPER
+        if (settingsChanged) {
+            appliedHighContrast = highContrast
+            appliedImportStamp = importStamp
+            reloadTypingSettings()
+        } else {
+            typingSession.reset()
+            syncLearningResetGeneration()
+        }
         if (!EditorInputPolicy.isPassword(info?.inputType ?: 0)) AppCorrections.note(this, info?.packageName)
         correctionsOffPackages = AppCorrections.disabled(this)
-        reloadBottomModesFromSettings()
-        keyboardUiContext = createKeyboardUiContext()
-        if (::bottomRow.isInitialized) applyBottomRowKeyHeight()
+        if (settingsChanged) {
+            reloadBottomModesFromSettings()
+            keyboardUiContext = createKeyboardUiContext()
+            if (::bottomRow.isInitialized) applyBottomRowKeyHeight()
+        }
         applyKeyboardPlacement()
         if (::keyboardRoot.isInitialized && !usingBasicInputView) {
             styleKeyboardNavigationBar(this, keyboardUiContext, keyboardRoot)
         }
-        if (!voiceInputEnabled) {
-            stopVoiceInput(forceCancel = true)
-        } else {
-            ensureVoiceRecognizer()
-        }
+        // The recognizer is created when dictation starts; onStartInput destroys it anyway.
+        if (!voiceInputEnabled) stopVoiceInput(forceCancel = true)
         if (!swipeTrailEnabled && ::swipeTrailView.isInitialized) {
             swipeTrailView.fadeOutTrail()
         }
         refreshAutoShiftFromContext()
         if (!restarting) isNumbersMode = EditorInputPolicy.prefersNumberPad(info?.inputType ?: 0)
         if (::aiModeButton.isInitialized) {
-            applyTypographyAndIcons()
-            renderKeyRows()
-            renderEmojiGrid()
-            renderEmojiSuggestions()
+            if (settingsChanged) {
+                applyTypographyAndIcons()
+                renderKeyRows()
+                renderEmojiGrid()
+                renderEmojiSuggestions()
+            } else {
+                renderKeyRows()
+            }
             renderRecentClipboardRow()
             refreshUi()
+        } else {
+            // Views are not built yet; apply the settings on the next start instead of dropping them.
+            settingsTracker.markStale()
         }
         toolsController?.onStartInputView()
     }
@@ -529,6 +555,7 @@ class NboardImeService : InputMethodService() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         toolsController?.viewportChanged()
+        settingsTracker.markStale()
         if (::keyboardRoot.isInitialized && !usingBasicInputView) {
             appThemeMode = KeyboardModeSettings.loadThemeMode(this)
             keyboardUiContext = createKeyboardUiContext()

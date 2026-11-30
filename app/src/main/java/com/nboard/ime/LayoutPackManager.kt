@@ -263,6 +263,13 @@ object LayoutPackManager {
         return removed
     }
 
+    /** Changes whenever an imported pack file is added, replaced or removed; one cheap stat pass instead of parsing every file. */
+    fun importStamp(context: Context): Long {
+        val dir = importDirectory(context)
+        val newest = dir.listFiles()?.maxOfOrNull { it.lastModified() } ?: 0L
+        return maxOf(newest, dir.lastModified())
+    }
+
     private fun importDirectory(context: Context): File {
         return File(context.filesDir, IMPORT_DIR)
     }

@@ -74,10 +74,12 @@ internal fun NboardImeService.stopVoiceInputGlowAnimation() {
         }
     }
 
+/** Dictation state only touches the action key, the dictation preview and the toolbar; a full refreshUi() per transition is wasted work. */
 internal fun NboardImeService.refreshVoiceUiState() {
     if (isActionButtonInitialized()) {
-            refreshUi()
-        } else {
-            syncVoiceInputGlowAnimation()
-        }
+        toolsController?.updateVisibility()
+        renderPhraseSuggestion()
+        updateActionButtonVisuals()
     }
+    syncVoiceInputGlowAnimation()
+}

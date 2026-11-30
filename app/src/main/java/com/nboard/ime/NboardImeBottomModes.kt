@@ -128,11 +128,12 @@ internal fun NboardImeService.toggleClipboardMode() {
 }
 
 internal fun NboardImeService.refreshUi() {
+    val probe = EditorContextProbe(currentInputConnection)
     toolsController?.updateVisibility()
     refreshInlineAutofillVisibility()
     renderRecentClipboardRow()
-    renderPredictionRow()
-    renderPhraseSuggestion()
+    renderPredictionRow(probe)
+    renderPhraseSuggestion(probe)
     renderEmojiSuggestions()
     if (isVoiceListening && !isVoiceInputLongPressAvailable()) {
         stopVoiceInput(forceCancel = true)
@@ -145,7 +146,7 @@ internal fun NboardImeService.refreshUi() {
         cancelAiGeneration()
     }
 
-    refreshAutoShiftFromContext()
+    refreshAutoShiftFromContext(probe)
     refreshGboardPunctuationLabels()
     setVisibleAnimated(aiQuickActionsRow, isAiMode)
     setVisibleAnimated(aiPromptRow, isAiMode)
@@ -184,6 +185,13 @@ internal fun NboardImeService.refreshUi() {
     updateBottomModeIcons()
     updateModeSelectionVisuals()
 
+    updateActionButtonVisuals()
+
+    setGenerating(isGenerating)
+}
+
+/** The action key's icon and background follow voice, AI, panel and field state. */
+internal fun NboardImeService.updateActionButtonVisuals() {
     if (isVoiceListening || isVoiceStopping) {
         setKeyBackgroundIfChanged(actionButton, R.drawable.bg_ai_button)
         setIcon(actionButton, R.drawable.ic_mic_lucide, R.color.ai_text)
@@ -197,8 +205,6 @@ internal fun NboardImeService.refreshUi() {
         setKeyBackgroundIfChanged(actionButton, R.drawable.bg_special_key)
         setIcon(actionButton, resolveContextualActionIcon(), R.color.key_text)
     }
-
-    setGenerating(isGenerating)
 }
 
 internal fun NboardImeService.applyBottomRowLayoutForClipboard(clipboardOpen: Boolean) {
