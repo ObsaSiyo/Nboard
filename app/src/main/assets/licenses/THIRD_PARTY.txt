@@ -1,0 +1,26 @@
+Nboard is free software. These components ship inside the app.
+
+Apache License 2.0
+  AndroidX (core, appcompat, recyclerview, viewpager2, autofill, lifecycle, savedstate, sqlite-bundled, compose)
+  Material Components for Android
+  Kotlin and kotlinx.coroutines
+  OkHttp
+  Coil
+  sqlite-vec (Apache-2.0 / MIT dual licence; Apache text in sqlite-vec-LICENSE-APACHE.txt), built from source for Android
+
+Google ML Kit (Translate, Digital Ink, Text Recognition, Subject Segmentation)
+  Provided under the ML Kit terms: https://developers.google.com/ml-kit/terms
+  Models run on your device; ML Kit may send SDK diagnostics to Google.
+
+SIL Open Font License 1.1
+  Geist, Inter, DotGothic16 (full texts in font_licenses/)
+
+Icons
+  Lucide icons, ISC licence: https://lucide.dev/license
+
+Word lists
+  Frequency lists derived from FrequencyWords (hermitdave), CC BY-SA 4.0: https://github.com/hermitdave/FrequencyWords
+  Optional CJK dictionaries: CC-CEDICT (CC BY-SA 4.0) and JMdict (EDRDG licence: https://www.edrdg.org/edrdg/licence.html)
+
+Design
+  Nboard is heavily inspired by Nothing and its aesthetic (Nothing Technology Limited); it is not affiliated with or endorsed by Nothing.

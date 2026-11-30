@@ -1032,24 +1032,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showLibrariesDialog() {
-        val message = """
-            • AndroidX Core KTX — Apache License 2.0
-            • AndroidX AppCompat — Apache License 2.0
-            • AndroidX RecyclerView — Apache License 2.0
-            • Material Components for Android — Apache License 2.0
-            • Kotlin Coroutines (Android) — Apache License 2.0
-            • OkHttp — Apache License 2.0
-            • Kotlin Standard Library — Apache License 2.0
-
-            Design note:
-            Nboard is heavily inspired by Nothing and its aesthetic (Nothing Technology Limited).
-        """.trimIndent()
-
-        AlertDialog.Builder(this)
-            .setTitle("Libraries & licences")
-            .setMessage(message)
-            .setPositiveButton("Close", null)
-            .show()
+        startActivity(Intent(this, AboutActivity::class.java).putExtra(AboutActivity.EXTRA_SCREEN, AboutActivity.SCREEN_LICENSES))
     }
 
     private fun applyThemePreference(mode: AppThemeMode) {

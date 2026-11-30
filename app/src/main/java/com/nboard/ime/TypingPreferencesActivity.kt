@@ -130,6 +130,7 @@ class TypingPreferencesActivity : AppCompatActivity() {
                 }.setNegativeButton("Cancel", null).show()
         }
         addButton("Corrections per app") { startActivity(android.content.Intent(this, AppCorrectionsActivity::class.java)) }
+        addButton("About, privacy and licences") { startActivity(android.content.Intent(this, AboutActivity::class.java)) }
         addButton("Reset options") { chooseResets() }
         rows.addView(NboardUi.label(this,
             "Use Handwrite → Download model, or Voice model in the keyboard toolbar, to request language downloads. Handwriting and image recognition run locally using ML Kit, which collects SDK diagnostic and usage metadata; it does not upload the ink or image content."))

@@ -1,0 +1,15 @@
+Nboard is a privacy-first Android keyboard with a flat, Nothing-inspired design.
+
+<b>Typing</b>
+• Swipe typing, autocorrect and next-word prediction that run on your device
+• English and French, mixed-language aware, with a personal dictionary you can edit, export and import
+• Two-finger swipe for undo and redo, split layout for tablets and foldables, adjustable key height
+
+<b>Everything else</b>
+• Inline autofill chips, verification-code chip, clipboard history
+• Emoji with skin tones and kaomoji, stickers, GIFs, handwriting and text scanning
+• Accessibility: TalkBack and Switch Access support, large-text scaling, high-contrast text
+• Optional AI tools using your own API key; nothing is sent unless you use them
+
+<b>Privacy</b>
+No analytics, ads or accounts. Passwords are never read or learned. See Settings → About → Privacy.

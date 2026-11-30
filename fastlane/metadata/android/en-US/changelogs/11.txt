@@ -1,0 +1,1 @@
+Smarter swipe typing and corrections, editable personal dictionary, two-finger undo/redo, split layout, key height and accent options, accessibility improvements.
