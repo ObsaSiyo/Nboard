@@ -2,7 +2,7 @@
 
 Nothing-inspired Android keyboard (Android 8+). Independent fork; not affiliated with Nothing.
 
-**[Download signed APK v1.6.0-fork.2](https://github.com/ObsaSiyo/Nboard/releases/download/v1.6.0-fork.2/Nboard-v1.6.0-fork.2.apk)** · [SHA-256](https://github.com/ObsaSiyo/Nboard/releases/download/v1.6.0-fork.2/SHA256SUMS) · [All releases](https://github.com/ObsaSiyo/Nboard/releases)
+**[Download signed APK v1.6.0-fork.3](https://github.com/ObsaSiyo/Nboard/releases/download/v1.6.0-fork.3/Nboard-v1.6.0-fork.3.apk)** · [SHA-256](https://github.com/ObsaSiyo/Nboard/releases/download/v1.6.0-fork.3/SHA256SUMS) · [All releases](https://github.com/ObsaSiyo/Nboard/releases)
 
 Install the APK, enable Nboard in Android keyboard settings, and select it. The package ID is `com.nboard.ime`. Switching from an upstream or differently signed APK requires uninstalling it first, which clears its local data.
 

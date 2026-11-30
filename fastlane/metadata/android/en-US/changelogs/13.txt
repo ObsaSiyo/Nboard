@@ -1,0 +1,1 @@
+Fixes a crash on every key tap. Adds an always-visible hide-keyboard arrow, a much smaller and lighter release build, faster and more accurate autocorrect, and free offline dictation (optional model download).
