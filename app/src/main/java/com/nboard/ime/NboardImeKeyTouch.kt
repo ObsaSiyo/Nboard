@@ -178,9 +178,9 @@ internal fun NboardImeService.configureSpacebarTouch() {
     }
 }
 
-internal fun NboardImeService.sendTrackpadKey(keyCode: Int, selecting: Boolean) {
+internal fun NboardImeService.sendTrackpadKey(keyCode: Int, selecting: Boolean, extraMeta: Int = 0) {
     val connection = currentInputConnection ?: return
-    val metaState = if (selecting) KeyEvent.META_SHIFT_ON else 0
+    val metaState = (if (selecting) KeyEvent.META_SHIFT_ON else 0) or extraMeta
     // TextView movement methods also consult the editor's held-key state.
     if (selecting) connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT))
     connection.sendKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, keyCode, 0, metaState))

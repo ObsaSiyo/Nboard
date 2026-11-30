@@ -499,6 +499,17 @@ internal object KeyboardFeatureComposition {
                 service.sendTrackpadKey(key, service.trackpadSelectionEnabled)
                 return true
             }
+            val jump = when (action) {
+                EditorAction.WORD_LEFT -> KeyEvent.KEYCODE_DPAD_LEFT to KeyEvent.META_CTRL_ON
+                EditorAction.WORD_RIGHT -> KeyEvent.KEYCODE_DPAD_RIGHT to KeyEvent.META_CTRL_ON
+                EditorAction.LINE_START -> KeyEvent.KEYCODE_MOVE_HOME to 0
+                EditorAction.LINE_END -> KeyEvent.KEYCODE_MOVE_END to 0
+                else -> null
+            }
+            if (jump != null) {
+                service.sendTrackpadKey(jump.first, service.trackpadSelectionEnabled, jump.second)
+                return true
+            }
             val command = when (action) {
                 EditorAction.SELECT_ALL -> android.R.id.selectAll
                 EditorAction.COPY -> android.R.id.copy

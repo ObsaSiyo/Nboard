@@ -7,7 +7,7 @@ internal enum class KeyboardTool {
     TRANSLATE, GIFS, CREATE_STICKER, LANGUAGE, GEOMETRY, SYNC, CODES, TOOLS, LAYOUT
 }
 internal enum class ToolPanel { EDIT, HANDWRITING, STICKERS, TRANSLATION, GIFS, CREATION, LANGUAGE, GEOMETRY, SYNC, CODES, TOOLS, LAYOUT }
-internal enum class EditorAction { SELECT_ALL, COPY, CUT, PASTE, UNDO, REDO, TOGGLE_SELECTION, LEFT, RIGHT, UP, DOWN }
+internal enum class EditorAction { SELECT_ALL, COPY, CUT, PASTE, UNDO, REDO, TOGGLE_SELECTION, LEFT, RIGHT, UP, DOWN, WORD_LEFT, WORD_RIGHT, LINE_START, LINE_END }
 
 internal data class KeyboardToolsState(
     val available: Boolean,

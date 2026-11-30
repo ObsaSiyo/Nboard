@@ -168,6 +168,12 @@ internal class KeyboardToolsView(
             cursorRow.addView(button(label) { actions.edit(action) })
         }
         panel.addView(HorizontalScrollView(context).apply { addView(cursorRow) })
+        val jumpRow = LinearLayout(context)
+        listOf("Word ‹" to EditorAction.WORD_LEFT, "Word ›" to EditorAction.WORD_RIGHT,
+            "Line start" to EditorAction.LINE_START, "Line end" to EditorAction.LINE_END).forEach { (label, action) ->
+            jumpRow.addView(button(label) { actions.edit(action) })
+        }
+        panel.addView(HorizontalScrollView(context).apply { addView(jumpRow) })
         panel.addView(NboardUi.label(context,
             "Hold Space to move the cursor. Add a second finger on Space to select text."))
         panel.addView(button("Keyboard", actions::closePanel))
